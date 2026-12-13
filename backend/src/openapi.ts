@@ -509,6 +509,7 @@ export const openApiSpec = {
       post: {
         tags: ["Policies"],
         summary: "Create a policy",
+        description: "Requires editor, admin or superadmin role.",
         requestBody: {
           required: true,
           content: {
@@ -534,6 +535,7 @@ export const openApiSpec = {
         responses: {
           "201": { description: "Policy created", content: { "application/json": { schema: { $ref: "#/components/schemas/Policy" } } } },
           "400": { $ref: "#/components/responses/BadRequest" },
+          "403": { $ref: "#/components/responses/Forbidden" },
         },
       },
     },
@@ -551,7 +553,7 @@ export const openApiSpec = {
       put: {
         tags: ["Policies"],
         summary: "Update a policy",
-        description: "Update policy fields. If timeoutMs is set, immediately sweeps existing in-progress groups for that policy.",
+        description: "Update policy fields. If timeoutMs is set, immediately sweeps existing in-progress groups for that policy. Requires editor, admin or superadmin role.",
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
         requestBody: {
           required: true,
@@ -577,15 +579,18 @@ export const openApiSpec = {
         responses: {
           "200": { description: "Updated policy", content: { "application/json": { schema: { $ref: "#/components/schemas/Policy" } } } },
           "404": { $ref: "#/components/responses/NotFound" },
+          "403": { $ref: "#/components/responses/Forbidden" },
         },
       },
       delete: {
         tags: ["Policies"],
         summary: "Delete a policy",
+        description: "Requires editor, admin or superadmin role.",
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
         responses: {
           "204": { description: "Deleted" },
           "404": { $ref: "#/components/responses/NotFound" },
+          "403": { $ref: "#/components/responses/Forbidden" },
         },
       },
     },
@@ -594,7 +599,7 @@ export const openApiSpec = {
       patch: {
         tags: ["Policies"],
         summary: "Activate or deactivate a policy",
-        description: "Toggles the policy's isActive state. Inactive policies are not evaluated on ingest.",
+        description: "Toggles the policy's isActive state. Inactive policies are not evaluated on ingest. Requires editor, admin or superadmin role.",
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
         requestBody: {
           required: true,
@@ -611,6 +616,7 @@ export const openApiSpec = {
         responses: {
           "200": { description: "Updated policy", content: { "application/json": { schema: { $ref: "#/components/schemas/Policy" } } } },
           "404": { $ref: "#/components/responses/NotFound" },
+          "403": { $ref: "#/components/responses/Forbidden" },
         },
       },
     },
