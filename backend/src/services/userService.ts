@@ -26,6 +26,7 @@ interface UserRow {
   created_at: string;
   org_id: string | null;
   org_name: string | null;
+  session_version: number;
 }
 
 const USER_SELECT = `
@@ -54,7 +55,7 @@ function toUser(r: UserRow): User {
 export async function verifyCredentials(
   username: string,
   password: string
-): Promise<User | null> {
+): Promise<(User & { sessionVersion: number }) | null> {
   const row = await queryOne<UserRow>(
     `${USER_SELECT} WHERE u.username = $1 AND u.is_active = TRUE`,
     [username]
@@ -70,7 +71,8 @@ export async function verifyCredentials(
     [row.id]
   );
 
-  return toUser(row);
+  // The session issued for this sign-in carries the current version (#22).
+  return { ...toUser(row), sessionVersion: row.session_version };
 }
 
 // ── CRUD ──────────────────────────────────────────────────────────────────────
@@ -128,7 +130,8 @@ export async function updateUser(
            role          = COALESCE($2, role),
            is_active     = COALESCE($3, is_active),
            password_hash = $4,
-           updated_at    = NOW()
+           updated_at    = NOW(),
+           session_version = session_version + CASE WHEN $7 THEN 1 ELSE 0 END
          WHERE id = $5 AND org_id = $6
          RETURNING *`,
         [
@@ -138,6 +141,9 @@ export async function updateUser(
           hash,
           id,
           orgId,
+          // A password reset or disabling the account ends the user's
+          // sessions (#22): a re-enabled account doesn't revive old tokens.
+          Boolean(input.password) || input.isActive === false,
         ]
       )
       .then((r) => r.rows[0]);
@@ -154,7 +160,7 @@ export async function changePassword(
   id: string,
   currentPassword: string,
   newPassword: string
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; error?: string; sessionVersion?: number }> {
   const row = await queryOne<UserRow>(
     `SELECT * FROM users WHERE id = $1 AND is_active = TRUE`, [id]
   );
@@ -164,17 +170,22 @@ export async function changePassword(
   if (!valid) return { ok: false, error: "Current password is incorrect" };
 
   const hash = await bcrypt.hash(newPassword, 10);
-  await query(
-    `UPDATE users SET password_hash = $1, password_changed = TRUE, updated_at = NOW() WHERE id = $2`,
+  // Ends every other session (#22); the caller re-issues its own with the
+  // new version.
+  const updated = await queryOne<{ session_version: number }>(
+    `UPDATE users SET password_hash = $1, password_changed = TRUE, updated_at = NOW(),
+                      session_version = session_version + 1
+     WHERE id = $2 RETURNING session_version`,
     [hash, id]
   );
-  return { ok: true };
+  return { ok: true, sessionVersion: updated?.session_version };
 }
 
 export async function forcePasswordChange(id: string, newPassword: string): Promise<void> {
   const hash = await bcrypt.hash(newPassword, 10);
   await query(
-    `UPDATE users SET password_hash = $1, password_changed = TRUE, updated_at = NOW() WHERE id = $2`,
+    `UPDATE users SET password_hash = $1, password_changed = TRUE, updated_at = NOW(),
+                      session_version = session_version + 1 WHERE id = $2`,
     [hash, id]
   );
 }
@@ -223,10 +234,11 @@ export async function adminSetUserOrgAndRole(
            role       = $1,
            org_id     = $2,
            is_active  = COALESCE($3, is_active),
-           updated_at = NOW()
+           updated_at = NOW(),
+           session_version = session_version + CASE WHEN $5 THEN 1 ELSE 0 END
          WHERE id = $4
          RETURNING *`,
-        [nextRole, nextOrgId, input.isActive ?? null, id]
+        [nextRole, nextOrgId, input.isActive ?? null, id, input.isActive === false]
       )
       .then((r) => r.rows[0]);
     if (!row) return null;

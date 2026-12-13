@@ -3,7 +3,7 @@ import { z } from "zod";
 import rateLimit from "express-rate-limit";
 import { verifyCredentials, listUsers, createUser, updateUser, deleteUser, changePassword } from "../services/userService";
 import { audit } from "../services/auditService";
-import { setSessionCookie, clearSessionCookie, requireAuth, requireAuthAllowingPasswordChange, requireRole } from "../middleware/session";
+import { setSessionCookie, clearSessionCookie, endSessions, requireAuth, requireAuthAllowingPasswordChange, requireRole } from "../middleware/session";
 import { createError } from "../middleware/errorHandler";
 import { orgContextMiddleware } from "../middleware/orgContext";
 import { runWithOrgContext } from "../db/pool";
@@ -57,6 +57,7 @@ router.post("/login", loginRateLimit, async (req: Request, res: Response, next: 
         passwordChanged: user.passwordChanged,
         orgId: user.orgId,
         orgName: user.orgName,
+        sessionVersion: user.sessionVersion,
       };
       setSessionCookie(res, sessionUser);
       audit({ entityType: "user", entityId: user.id, action: "user.login", actor: user.username, sourceIp: req.ip, orgId: user.orgId });
@@ -78,24 +79,28 @@ router.post("/change-password", requireAuthAllowingPasswordChange, orgContextMid
     const userId = req.user!.id;
     const result = await changePassword(userId, currentPassword, newPassword);
     if (!result.ok) return next(createError(result.error ?? "Password change failed", 400));
-    // Re-issue the session with passwordChanged: true. The claim lives in
-    // the JWT, so without this the old cookie would keep hitting
-    // requireAuth's PASSWORD_CHANGE_REQUIRED until the user logged in again.
-    // Explicit fields, not a spread: req.user is the decoded JWT and carries
-    // iat/exp, which jwt.sign rejects alongside expiresIn.
+    // The change ended every session (#22), this one included: re-issue it
+    // with the new version so the user stays signed in here only.
     const { id, username, email, role, orgId, orgName } = req.user!;
-    setSessionCookie(res, { id, username, email, role, orgId, orgName, passwordChanged: true });
+    setSessionCookie(res, { id, username, email, role, orgId, orgName, passwordChanged: true,
+                            sessionVersion: result.sessionVersion });
     audit({ entityType: "user", entityId: userId, action: "user.password_changed", actor: username, sourceIp: req.ip, orgId });
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
 
 // ── POST /api/v1/auth/logout ──────────────────────────────────────────────────
-router.post("/logout", requireAuthAllowingPasswordChange, orgContextMiddleware, (req: Request, res: Response) => {
-  const user = req.user!;
-  audit({ entityType: "user", entityId: user.id, action: "user.logout", actor: user.username, sourceIp: req.ip, orgId: user.orgId });
-  clearSessionCookie(res);
-  res.status(204).send();
+router.post("/logout", requireAuthAllowingPasswordChange, orgContextMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const user = req.user!;
+    // Clearing the cookie alone left the token valid for the rest of its 8h
+    // (a copied cookie or Bearer token kept working). Signing out now ends
+    // all of this user's sessions (#22).
+    await endSessions(user.id);
+    audit({ entityType: "user", entityId: user.id, action: "user.logout", actor: user.username, sourceIp: req.ip, orgId: user.orgId });
+    clearSessionCookie(res);
+    res.status(204).send();
+  } catch (err) { next(err); }
 });
 
 // ── GET /api/v1/auth/me ───────────────────────────────────────────────────────

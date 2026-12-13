@@ -1129,7 +1129,8 @@ export const openApiSpec = {
       post: {
         tags: ["Auth"],
         security: [{ cookieAuth: [] }],
-        summary: "Clear the session cookie",
+        summary: "Sign out",
+        description: "Clears the session cookie and ends all of this user's sessions, including copied cookies and Bearer tokens.",
         responses: {
           "204": { description: "Logged out" },
           "401": { $ref: "#/components/responses/Unauthorized" },

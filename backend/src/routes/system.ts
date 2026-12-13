@@ -127,6 +127,8 @@ router.post('/tenancy/enable', requireAuth, requireRole('admin'), async (req: Re
       passwordChanged: promotedUser.passwordChanged,
       orgId: promotedUser.orgId,
       orgName: promotedUser.orgName,
+      // Promotion doesn't end the session (#22): keep its version.
+      sessionVersion: user.sessionVersion,
     };
     // The caller has just been promoted to superadmin (org_id NULL), so log
     // the instance-wide change under a bypass context like other system config.

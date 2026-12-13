@@ -4,6 +4,7 @@ import crypto from "crypto";
 import fs from "fs";
 import { config } from "../config";
 import { logger } from "../logger";
+import { queryOne, runWithOrgContext } from "../db/pool";
 
 
 // Session signing secrets. Resolution order:
@@ -67,6 +68,9 @@ export interface SessionUser {
   passwordChanged: boolean;
   orgId: string | null;
   orgName: string | null;
+  // users.session_version when the session was issued (issue #22). Absent in
+  // tokens from before it existed, which count as 0.
+  sessionVersion?: number;
 }
 
 export function signSession(user: SessionUser): string {
@@ -89,19 +93,71 @@ export function clearSessionCookie(res: Response): void {
 
 // ── Middleware ────────────────────────────────────────────────────────────────
 
-function authenticate(req: Request, res: Response, next: NextFunction, allowPendingPasswordChange: boolean): void {
+interface LiveUserRow {
+  id: string;
+  username: string;
+  email: string;
+  role: SessionUser["role"];
+  org_id: string | null;
+  org_name: string | null;
+  password_changed: boolean;
+  is_active: boolean;
+  session_version: number;
+}
+
+// The token only proves who signed in and when. Who they are now (role, org,
+// whether the account still exists and is active) comes from the database on
+// every request, so disabling, demoting or deleting a user takes effect at
+// once instead of after the token's 8h TTL (issue #22). A cross-org lookup
+// by id, before any org context exists: run under bypass, like login.
+async function loadLiveUser(id: string): Promise<LiveUserRow | null> {
+  return runWithOrgContext({ orgId: null, bypass: true }, () =>
+    queryOne<LiveUserRow>(
+      `SELECT u.id, u.username, u.email, u.role, u.org_id, o.name AS org_name,
+              u.password_changed, u.is_active, u.session_version
+       FROM users u LEFT JOIN organisations o ON o.id = u.org_id
+       WHERE u.id = $1`,
+      [id]
+    )
+  );
+}
+
+async function authenticate(req: Request, res: Response, next: NextFunction, allowPendingPasswordChange: boolean): Promise<void> {
   const token = req.cookies?.[COOKIE] || extractBearerToken(req);
   if (!token) {
     res.status(401).json({ error: "Unauthorized -please sign in" });
     return;
   }
-  let user: SessionUser;
+  let claims: SessionUser;
   try {
-    user = verifyWithAny(token, SECRETS) as SessionUser;
+    claims = verifyWithAny(token, SECRETS) as SessionUser;
   } catch {
     res.status(401).json({ error: "Session expired -please sign in again" });
     return;
   }
+  let row: LiveUserRow | null;
+  try {
+    row = typeof claims.id === "string" ? await loadLiveUser(claims.id) : null;
+  } catch (err) {
+    next(err);
+    return;
+  }
+  // Deleted, disabled, or signed out / password changed since this token was
+  // issued (each of those raises session_version).
+  if (!row || !row.is_active || (claims.sessionVersion ?? 0) !== row.session_version) {
+    res.status(401).json({ error: "Session ended -please sign in again" });
+    return;
+  }
+  const user: SessionUser = {
+    id: row.id,
+    username: row.username,
+    email: row.email,
+    role: row.role,
+    passwordChanged: row.password_changed,
+    orgId: row.org_id,
+    orgName: row.org_name,
+    sessionVersion: row.session_version,
+  };
   // The first-login password change is enforced here, not just by the
   // frontend's ChangePasswordScreen: otherwise an API client could keep
   // using a default/bootstrap password indefinitely. Only === false blocks,
@@ -117,15 +173,27 @@ function authenticate(req: Request, res: Response, next: NextFunction, allowPend
   next();
 }
 
-export function requireAuth(req: Request, res: Response, next: NextFunction): void {
-  authenticate(req, res, next, false);
+export function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+  return authenticate(req, res, next, false);
 }
 
 // For the few routes a user must reach while a password change is still
 // pending: change-password itself, /me (the frontend's session check) and
 // logout. Everything else uses requireAuth.
-export function requireAuthAllowingPasswordChange(req: Request, res: Response, next: NextFunction): void {
-  authenticate(req, res, next, true);
+export function requireAuthAllowingPasswordChange(req: Request, res: Response, next: NextFunction): Promise<void> {
+  return authenticate(req, res, next, true);
+}
+
+// Ends every session this user has, on every device and including copied
+// Bearer tokens: their sessionVersion no longer matches. Returns the new one.
+export async function endSessions(userId: string): Promise<number> {
+  const row = await runWithOrgContext({ orgId: null, bypass: true }, () =>
+    queryOne<{ session_version: number }>(
+      `UPDATE users SET session_version = session_version + 1 WHERE id = $1 RETURNING session_version`,
+      [userId]
+    )
+  );
+  return row?.session_version ?? 0;
 }
 
 export function requireRole(...roles: string[]) {
