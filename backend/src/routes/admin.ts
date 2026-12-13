@@ -1,4 +1,4 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import express, { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireRole } from '../middleware/session';
 import { orgContextMiddleware } from '../middleware/orgContext';
@@ -229,7 +229,12 @@ router.post('/backup', requireAuth, requireInstanceAdmin, async (_req: Request, 
 
 // ── Database restore ──────────────────────────────────────────────────────────
 
-router.post('/restore', requireAuth, requireInstanceAdmin, async (req: Request, res: Response, next: NextFunction) => {
+// The dump is read only after the caller is known to be the instance admin
+// (issue #21). Mounted ahead of the router, this parser used to buffer up to
+// 1 GB from anyone, signed in or not, before requireAuth ever ran.
+const restoreBody = express.text({ type: 'application/sql', limit: '1gb' });
+
+router.post('/restore', requireAuth, requireInstanceAdmin, restoreBody, async (req: Request, res: Response, next: NextFunction) => {
   const tmpFile = path.join(os.tmpdir(), `eventagg-restore-${Date.now()}.sql`);
   try {
     if (typeof req.body === 'string' && req.body.startsWith(AGE_HEADER)) {

@@ -110,8 +110,6 @@ app.use("/api/v1/audit",            auditRouter);
 app.use("/api/v1/webhooks",         webhooksRouter);
 app.use("/api/v1/system/tls",       express.json({ limit: "1mb" }), tlsRouter);
 app.use("/api/v1/system",           systemRouter);
-// Restore route needs raw SQL body -must be registered before adminRouter
-app.use("/api/v1/admin/restore",    express.text({ type: "application/sql", limit: "1gb" }));
 app.use("/api/v1/admin",            adminRouter);
 app.use("/api/v1/orgs",             orgsRouter);
 
