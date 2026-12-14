@@ -101,6 +101,8 @@ REST API + React UI                 headless or browser, JWT session auth
 
 The UI requires login. Credentials are stored in the `users` table with bcryptjs-hashed passwords, and sessions are a JWT in an httpOnly cookie (`ag_session`, 8h TTL).
 
+Every request re-reads the user from the database, so disabling, demoting, moving or deleting a user takes effect at once. Signing out, changing or resetting a password, and disabling an account end all of that user's sessions, including copied cookies and Bearer tokens.
+
 Default account created on first boot: `admin`, with a random one-time password printed once to the backend log (or `ADMIN_PASSWORD` if set). The API refuses everything except change-password, `/auth/me` and logout until it's changed (`403`, `"code": "PASSWORD_CHANGE_REQUIRED"`), so API clients can't keep using it either. Later boots leave the password alone; `ADMIN_PASSWORD_RESET=true` resets it for lockout recovery (see [SECRETS_ROTATION.md](./SECRETS_ROTATION.md)).
 
 | Role | Permissions |
