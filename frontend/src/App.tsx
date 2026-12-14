@@ -420,8 +420,11 @@ function PoliciesPanel({ policies, onSave, onDelete, onToggle, onClose, currentU
   const [statusFilter, setStatusFilter] = useState<"all"|"active"|"inactive">("all");
   const [validateOpen, setValidateOpen] = useState<string | null>(null);
   const [confirm,      setConfirm]      = useState<{ pol: Policy; activating: boolean } | null>(null);
+  // Viewers are read-only here; the backend refuses their writes too (#23). Hiding the
+  // controls means they never fill in a form only to get a 403.
+  const canEdit = currentUserRole !== "viewer";
 
-  const toForm = (p: Policy): PolicyForm => ({ id: p.id, name: p.name, domain: p.domain, keyField: p.keyField, cradleField: p.cradleField, cradleValue: p.cradleValue, graveField: p.graveField, graveValue: p.graveValue, description: p.description ?? "", timeoutMs: p.timeoutMs ?? null });
+  const toForm =(p: Policy): PolicyForm => ({ id: p.id, name: p.name, domain: p.domain, keyField: p.keyField, cradleField: p.cradleField, cradleValue: p.cradleValue, graveField: p.graveField, graveValue: p.graveValue, description: p.description ?? "", timeoutMs: p.timeoutMs ?? null });
 
   const activeCount   = policies.filter(p => p.isActive).length;
   const inactiveCount = policies.filter(p => !p.isActive).length;
@@ -445,7 +448,7 @@ function PoliciesPanel({ policies, onSave, onDelete, onToggle, onClose, currentU
               <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>{activeCount} active · {inactiveCount} inactive</div>
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-              <Btn label="+ New Policy" onClick={() => setEditing(blankPolicy())} variant="primary" small />
+              {canEdit && <Btn label="+ New Policy" onClick={() => setEditing(blankPolicy())} variant="primary" small />}
               <button onClick={onClose} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: C.textMuted }}>×</button>
             </div>
           </div>
@@ -506,7 +509,9 @@ function PoliciesPanel({ policies, onSave, onDelete, onToggle, onClose, currentU
                   <CopyableId id={pol.id} />
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0, marginLeft: 12 }}>
-                  {(!pol.isGlobal || currentUserRole === "superadmin") ? (
+                  {!canEdit ? (
+                    <span style={{ fontSize: 10, color: C.textMuted, fontStyle: "italic" }}>Read only</span>
+                  ) : (!pol.isGlobal || currentUserRole === "superadmin") ? (
                     <>
                       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                         <span style={{ fontSize: 10, color: C.textMuted }}>{pol.isActive ? "Active" : "Inactive"}</span>
@@ -566,7 +571,7 @@ function PoliciesPanel({ policies, onSave, onDelete, onToggle, onClose, currentU
         </div>
       )}
 
-      {editing && <PolicyEditor policy={editing} onSave={onSave} onDelete={editing.id ? () => onDelete(editing.id!) : undefined} onClose={() => setEditing(null)} />}
+      {editing && canEdit && <PolicyEditor policy={editing} onSave={onSave} onDelete={editing.id ? () => onDelete(editing.id!) : undefined} onClose={() => setEditing(null)} />}
     </div>
   );
 }
