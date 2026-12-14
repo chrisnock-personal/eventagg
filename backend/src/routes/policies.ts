@@ -10,7 +10,7 @@ import {
   applyPolicyTimeout,
 } from "../services/policyService";
 import { createError } from "../middleware/errorHandler";
-import { requireAuth } from "../middleware/session";
+import { requireAuth, requireRole } from "../middleware/session";
 import { orgContextMiddleware } from "../middleware/orgContext";
 import { invalidateRoutingCache } from "../snmp/trapNormalizer";
 import { logger } from "../logger";
@@ -19,6 +19,11 @@ const router = Router();
 
 router.use(requireAuth);
 router.use(orgContextMiddleware);
+
+// Reading policies is open to every signed-in role; changing them is not
+// (issue #20). A viewer is read-only, as the README's role table says.
+// superadmin stays allowed: it edits the global (org_id IS NULL) policies.
+const canWrite = requireRole("editor", "admin", "superadmin");
 
 // orgId is string | null throughout this file -null means superadmin, who
 // reads/writes only global (org_id IS NULL) policies. Regular org-scoped
@@ -63,7 +68,7 @@ router.get("/:id", async (req: Request, res: Response, next: NextFunction) => {
 });
 
 // POST /api/v1/policies
-router.post("/", async (req: Request, res: Response, next: NextFunction) => {
+router.post("/", canWrite, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const orgId = req.user!.orgId;
     const input = policyBodySchema.parse(req.body);
@@ -75,7 +80,7 @@ router.post("/", async (req: Request, res: Response, next: NextFunction) => {
 });
 
 // PUT /api/v1/policies/:id
-router.put("/:id", async (req: Request, res: Response, next: NextFunction) => {
+router.put("/:id", canWrite, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const orgId = req.user!.orgId;
     const input = policyUpdateSchema.parse(req.body);
@@ -97,7 +102,7 @@ router.put("/:id", async (req: Request, res: Response, next: NextFunction) => {
 });
 
 // PATCH /api/v1/policies/:id/toggle -activate or deactivate
-router.patch("/:id/toggle", async (req: Request, res: Response, next: NextFunction) => {
+router.patch("/:id/toggle", canWrite, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const orgId = req.user!.orgId;
     const { active } = z.object({ active: z.boolean() }).parse(req.body);
@@ -117,7 +122,7 @@ router.patch("/:id/toggle", async (req: Request, res: Response, next: NextFuncti
 });
 
 // DELETE /api/v1/policies/:id
-router.delete("/:id", async (req: Request, res: Response, next: NextFunction) => {
+router.delete("/:id", canWrite, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const orgId = req.user!.orgId;
     const deleted = await deactivatePolicy(orgId, req.params.id, "api");

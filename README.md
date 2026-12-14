@@ -135,10 +135,10 @@ Full interactive docs at `GET /api/v1/docs` (Swagger UI) · Spec at `GET /api/v1
 |--------|------|-------------|
 | `GET` | `/api/v1/policies` | List all policies |
 | `GET` | `/api/v1/policies/:id` | Get a single policy |
-| `POST` | `/api/v1/policies` | Create a policy |
-| `PUT` | `/api/v1/policies/:id` | Update (triggers retroactive timeout sweep) |
-| `PATCH` | `/api/v1/policies/:id/toggle` | Activate or deactivate |
-| `DELETE` | `/api/v1/policies/:id` | Delete |
+| `POST` | `/api/v1/policies` | Create a policy (editor or admin) |
+| `PUT` | `/api/v1/policies/:id` | Update (triggers retroactive timeout sweep; editor or admin) |
+| `PATCH` | `/api/v1/policies/:id/toggle` | Activate or deactivate (editor or admin) |
+| `DELETE` | `/api/v1/policies/:id` | Delete (editor or admin) |
 
 ### Auth
 
