@@ -4,6 +4,30 @@ import { createError } from "../middleware/errorHandler";
 import { orgContextMiddleware } from "../middleware/orgContext";
 import { audit } from "../services/auditService";
 import * as webhookService from "../services/webhookService";
+import { z } from "zod";
+
+// A webhook must have a name, an http(s) URL and at least one event it can
+// receive, or it is shown as active and never delivers (#35).
+const EVENT_NAMES = ["group_completed", "group_timed_out"] as const;
+const nameField = z.string().trim().min(1, "The name cannot be empty.");
+const urlField = z.string().trim().refine((v) => {
+  try { const u = new URL(v); return u.protocol === "http:" || u.protocol === "https:"; } catch { return false; }
+}, "The URL must start with http:// or https://.");
+const eventsField = z.array(z.enum(EVENT_NAMES), {
+  error: "Events must be group_completed or group_timed_out.",
+}).min(1, "Pick at least one event: group_completed or group_timed_out.");
+
+const createWebhookSchema = z.object({
+  name: nameField,
+  url: urlField,
+  events: eventsField.optional(),
+});
+const updateWebhookSchema = z.object({
+  name: nameField.optional(),
+  url: urlField.optional(),
+  events: eventsField.optional(),
+});
+const firstIssue = (e: z.ZodError): string => e.issues[0]?.message ?? "Invalid webhook.";
 
 const router = Router();
 
@@ -33,9 +57,11 @@ router.get("/", async (req: Request, res: Response, next: NextFunction) => {
 router.post("/", requireRole("editor", "admin"), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const orgId = req.user!.orgId as string;
-    const { name, url, secret, events } = req.body;
-    if (!name || !url) return void res.status(400).json({ error: "name and url are required" });
+    const parsed = createWebhookSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return void res.status(400).json({ error: firstIssue(parsed.error) });
+    const { secret } = req.body;
     if (secret !== undefined && typeof secret !== "string") return void res.status(400).json({ error: "secret must be a string" });
+    const { name, url, events } = parsed.data;
     const webhook = await webhookService.createWebhook(orgId, { name, url, secret, events });
     // The signing secret is write-only; never copy it into the audit log.
     audit({
@@ -66,7 +92,9 @@ router.put("/:id", requireRole("editor", "admin"), async (req: Request, res: Res
     if (req.body?.secret !== undefined && typeof req.body.secret !== "string") {
       return void res.status(400).json({ error: "secret must be a string" });
     }
-    const result = await webhookService.updateWebhook(orgId, req.params.id, req.body);
+    const parsed = updateWebhookSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return void res.status(400).json({ error: firstIssue(parsed.error) });
+    const result = await webhookService.updateWebhook(orgId, req.params.id, { ...req.body, ...parsed.data });
     if (!result) return void res.status(404).json({ error: "Webhook not found" });
     audit({
       orgId, entityType: "webhook", entityId: result.id, action: "webhook.updated",
