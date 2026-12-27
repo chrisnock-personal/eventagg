@@ -149,7 +149,7 @@ describe("audit log gaps", () => {
     const created = await request(app)
       .post("/api/v1/webhooks")
       .set("Cookie", cookie)
-      .send({ name: "Audit webhook", url: "https://example.test/hook", secret, events: ["group.completed"] });
+      .send({ name: "Audit webhook", url: "https://example.test/hook", secret, events: ["group_completed"] });
     expect(created.status).toBe(201);
 
     const createAudit = await waitForAudit("entity_id = $1 AND action = $2", [created.body.id, "webhook.created"]);
