@@ -20,21 +20,6 @@ function policyBody(name: string) {
   };
 }
 
-async function setup() {
-  const org = await createTestOrg();
-  const admin = await createTestUser(org.id, "admin");
-  const cookie = await loginAs(app, admin.username, TEST_PASSWORD);
-  return { org, cookie };
-}
-
-function policyBody(name: string) {
-  return {
-    name, domain: "test.*", keyField: "orderId",
-    cradleField: "eventType", cradleValue: "order.created",
-    graveField: "eventType", graveValue: "order.done",
-  };
-}
-
 describe("policy timeout round trip (#32)", () => {
   it("returns timeoutMs as a number and accepts it back on Save", async () => {
     const { cookie } = await setup();
@@ -83,4 +68,3 @@ describe("policy timeout round trip (#32)", () => {
     expect(res.body.imported).toBe(1);
   });
 });
-
