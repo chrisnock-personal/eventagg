@@ -12,7 +12,6 @@ import { getSmtpConfig } from '../services/smtpService';
 import { audit, SYSTEM_ENTITY_ID } from '../services/auditService';
 
 const router = Router();
-const adminOnly = requireRole('admin');
 
 // ── System config ─────────────────────────────────────────────────────────────
 // 'multi_tenancy' is deliberately excluded from this generic key/value store —
