@@ -194,6 +194,8 @@ router.put("/rules/:id", requireRole("editor", "admin"), async (req, res, next) 
       keyField:       z.string().optional(),
       isActive:       z.boolean().optional(),
     }).parse(req.body);
+    // null clears these three match fields; a field left out of the body is kept.
+    const sent = (k: string) => Object.prototype.hasOwnProperty.call(req.body ?? {}, k);
 
     if (body.policyId) {
       const policy = await queryOne(`SELECT id FROM policies WHERE id = $1 AND org_id = $2`, [body.policyId, orgId]);
@@ -203,16 +205,17 @@ router.put("/rules/:id", requireRole("editor", "admin"), async (req, res, next) 
     const row = await queryOne(
       `UPDATE snmp_routing_rules SET
          priority        = COALESCE($1, priority),
-         match_community = COALESCE($2, match_community),
-         match_agent     = COALESCE($3, match_agent),
-         match_trap_oid  = COALESCE($4, match_trap_oid),
+         match_community = CASE WHEN $10::boolean THEN $2::text ELSE match_community END,
+         match_agent     = CASE WHEN $11::boolean THEN $3::text ELSE match_agent END,
+         match_trap_oid  = CASE WHEN $12::boolean THEN $4::text ELSE match_trap_oid END,
          policy_id       = COALESCE($5, policy_id),
          key_field       = COALESCE($6, key_field),
          is_active       = COALESCE($7, is_active)
        WHERE id = $8 AND org_id = $9 RETURNING *`,
       [body.priority ?? null, body.matchCommunity ?? null, body.matchAgent ?? null,
        body.matchTrapOid ?? null, body.policyId ?? null, body.keyField ?? null,
-       body.isActive ?? null, req.params.id, orgId]
+       body.isActive ?? null, req.params.id, orgId,
+       sent("matchCommunity"), sent("matchAgent"), sent("matchTrapOid")]
     );
     if (!row) return next(createError("Rule not found", 404));
     invalidateRoutingCache();
