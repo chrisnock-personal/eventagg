@@ -1,5 +1,15 @@
+
+# Container logs: json-file keeps at most 4 x 50 MB (200 MB) per service, then
+# rotates. Docker's json-file driver has no age limit, so the 30-day log age
+# limit is not enforced by this file.
+x-container-logs: &container-logs
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "4"
 services:
   eventagg:
+    logging: *container-logs
     build:
       context: .
       dockerfile: Dockerfile
