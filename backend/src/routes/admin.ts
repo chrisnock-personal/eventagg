@@ -39,7 +39,7 @@ router.get('/export/policies', requireAuth, adminOnly, orgContextMiddleware, asy
       version:     '1.0',
       exported_at: new Date().toISOString(),
       exported_by: req.user?.email,
-      policies,
+      policies: policies.map((p: any) => ({ ...p, timeout_ms: p.timeout_ms == null ? null : Number(p.timeout_ms) })),
     };
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Content-Disposition', `attachment; filename="eventagg-policies-${new Date().toISOString().slice(0, 10)}.json"`);
@@ -67,7 +67,7 @@ const policyImportItemSchema = z.object({
   cradle_value: z.string().min(1),
   grave_field:  z.string().min(1),
   grave_value:  z.string().min(1),
-  timeout_ms:   z.number().int().positive().nullable().optional(),
+  timeout_ms:   z.coerce.number().int().positive().nullable().optional(), // export files wrote BIGINT as text
   description:  z.string().nullable().optional(),
 });
 

@@ -19,7 +19,8 @@ function toResponse(p: Policy): PolicyResponse {
     graveValue: p.grave_value,
     description: p.description,
     isActive: p.is_active,
-    timeoutMs: p.timeout_ms ?? null,
+    // BIGINT comes back from pg as a string; the API promises a number.
+    timeoutMs: p.timeout_ms == null ? null : Number(p.timeout_ms),
     createdAt: p.created_at,
     updatedAt: p.updated_at,
     isGlobal: p.org_id === null,
