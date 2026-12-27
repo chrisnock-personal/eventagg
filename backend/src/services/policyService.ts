@@ -132,7 +132,8 @@ export async function updatePolicy(
       input.cradleValue ?? null,
       input.graveField ?? null,
       input.graveValue ?? null,
-      input.description ?? null,
+      // Like timeout_ms: a description sent as null clears it; only an absent key keeps it (#33).
+      "description" in input ? (input.description ?? null) : existing.description,
       "timeoutMs" in input ? (input.timeoutMs ?? null) : existing.timeout_ms,
       input.updatedBy ?? null,
       id,
@@ -148,7 +149,7 @@ export async function updatePolicy(
          cradle_value = COALESCE($5, cradle_value),
          grave_field  = COALESCE($6, grave_field),
          grave_value  = COALESCE($7, grave_value),
-         description  = COALESCE($8, description),
+         description  = $8,
          timeout_ms   = $9,
          updated_by   = $10
        WHERE id = $11 AND ${updateOrgMatch}
