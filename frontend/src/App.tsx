@@ -2772,6 +2772,8 @@ function OrganizationsPanel() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [orgUsers, setOrgUsers] = useState<import("./api").AppUser[]>([]);
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  // Plaintext ingest keys from this session's create or regenerate calls. The server keeps only hashes.
+  const [freshKeys, setFreshKeys] = useState<Record<string, string>>({});
   const [newUser,  setNewUser]  = useState({ username: "", email: "", password: "", role: "viewer" });
   const [communityDraft, setCommunityDraft] = useState<Record<string, string>>({});
   const [communitySaving, setCommunitySaving] = useState<Record<string, boolean>>({});
@@ -2789,7 +2791,7 @@ function OrganizationsPanel() {
     if (!newName.trim()) { setErr("Name is required"); return; }
     setCreating(true); setErr("");
     api.orgs.create({ name: newName.trim() })
-      .then(() => { setNewName(""); loadOrgs(); })
+      .then(created => { setNewName(""); if (created.ingestApiKey) setFreshKeys(k => ({ ...k, [created.id]: created.ingestApiKey! })); loadOrgs(); })
       .catch(e => setErr(e.message ?? "Failed to create organisation"))
       .finally(() => setCreating(false));
   }
@@ -2799,7 +2801,9 @@ function OrganizationsPanel() {
   }
 
   function rotateKey(org: import("./api").Org) {
-    api.orgs.update(org.id, { regenerateKey: true }).then(loadOrgs).catch(() => {});
+    api.orgs.update(org.id, { regenerateKey: true })
+      .then(updated => { if (updated.ingestApiKey) setFreshKeys(k => ({ ...k, [org.id]: updated.ingestApiKey! })); loadOrgs(); })
+      .catch(() => {});
   }
 
   function saveCommunity(org: import("./api").Org) {
@@ -2861,16 +2865,22 @@ function OrganizationsPanel() {
                     <span style={{ fontSize: 9, color: C.textMuted, fontFamily: "monospace" }}>{org.slug}</span>
                     {!org.isActive && <span style={{ fontSize: 9, color: C.textMuted, fontStyle: "italic" }}>inactive</span>}
                   </div>
-                  <div style={{ fontSize: 10, color: C.textMuted, fontFamily: "monospace", marginTop: 3, display: "flex", alignItems: "center", gap: 6 }}>
-                    Ingest key: {revealed[org.id] ? org.ingestApiKey : "•".repeat(24)}
-                    <button onClick={() => setRevealed(r => ({ ...r, [org.id]: !r[org.id] }))}
-                      style={{ border: "none", background: "none", color: C.accent, cursor: "pointer", fontSize: 10, padding: 0 }}>
-                      {revealed[org.id] ? "hide" : "show"}
-                    </button>
-                    <button onClick={() => navigator.clipboard?.writeText(org.ingestApiKey)}
-                      style={{ border: "none", background: "none", color: C.accent, cursor: "pointer", fontSize: 10, padding: 0 }}>
-                      copy
-                    </button>
+                  <div style={{ fontSize: 10, color: C.textMuted, fontFamily: "monospace", marginTop: 3, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, wordBreak: "break-all" }}>
+                    {(freshKeys[org.id] ?? org.ingestApiKey) ? (
+                      <>
+                        Ingest key: {revealed[org.id] ? (freshKeys[org.id] ?? org.ingestApiKey) : "•".repeat(24)}
+                        <button onClick={() => setRevealed(r => ({ ...r, [org.id]: !r[org.id] }))}
+                          style={{ border: "none", background: "none", color: C.accent, cursor: "pointer", fontSize: 10, padding: 0 }}>
+                          {revealed[org.id] ? "hide" : "show"}
+                        </button>
+                        <button onClick={() => navigator.clipboard?.writeText((freshKeys[org.id] ?? org.ingestApiKey) as string)}
+                          style={{ border: "none", background: "none", color: C.accent, cursor: "pointer", fontSize: 10, padding: 0 }}>
+                          copy
+                        </button>
+                      </>
+                    ) : (
+                      <span>Ingest key stored as a hash. Rotate key to get a new one.</span>
+                    )}
                   </div>
                   <div style={{ fontSize: 10, color: C.textMuted, marginTop: 5, display: "flex", alignItems: "center", gap: 6 }}>
                     SNMP community:

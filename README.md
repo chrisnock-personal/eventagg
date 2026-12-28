@@ -127,7 +127,8 @@ Full interactive docs at `GET /api/v1/docs` (Swagger UI) · Spec at `GET /api/v1
 | `GET` | `/api/v1/events` | List and filter event groups |
 | `GET` | `/api/v1/events/:id` | Event group detail |
 | `GET` | `/api/v1/events/:id/raw-events` | Raw events belonging to a group |
-| `DELETE` | `/api/v1/events/:id` | Delete an event group |
+| `DELETE` | `/api/v1/events/:id` | Hide an event group (editor, admin; kept so it can be restored) |
+| `POST` | `/api/v1/events/:id/restore` | Show a hidden event group again (editor, admin; 409 if a visible open group has the same key) |
 | `GET` | `/api/v1/events/stats` | Aggregate statistics -cached 60s |
 | `GET` | `/api/v1/events/performance` | Slowest groups, aging in-progress, histogram -cached 30s |
 
@@ -190,8 +191,10 @@ Full interactive docs at `GET /api/v1/docs` (Swagger UI) · Spec at `GET /api/v1
 `X-Cache: HIT | MISS` header is present on `/stats` and `/performance` responses.
 
 Every ingest request requires `X-API-Key: <key>` -the key identifies which
-organisation the event belongs to (`organisations.ingest_api_key`, generated
-per-org; there is no global/env-var key anymore).
+organisation the event belongs to. Each org has its own key; there is no
+global/env-var key anymore. Keys are stored as a SHA-256 hash
+(`organisations.ingest_api_key_hash`), so the plaintext is shown once, when the
+key is created or rotated in the Organizations panel.
 
 ### Ingest example
 

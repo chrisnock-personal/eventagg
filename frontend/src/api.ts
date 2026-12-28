@@ -26,7 +26,9 @@ export interface Policy {
 }
 
 export interface Org {
-  id: string; name: string; slug: string; ingestApiKey: string; snmpCommunity: string;
+  id: string; name: string; slug: string;
+  // Plaintext only in the response that creates or regenerates a key; stored keys are hashed.
+  ingestApiKey: string | null; hasIngestKey: boolean; snmpCommunity: string;
   isActive: boolean; createdAt: string; updatedAt: string;
 }
 

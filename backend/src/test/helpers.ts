@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import request from "supertest";
 import type { Express } from "express";
 import { queryOne, runWithOrgContext } from "../db/pool";
+import { generateIngestKey, hashIngestKey } from "../services/ingestKey";
 
 // Every helper generates random slugs/usernames per call so tests remain
 // safe to run against a shared Postgres instance without colliding.
@@ -10,12 +11,15 @@ import { queryOne, runWithOrgContext } from "../db/pool";
 export async function createTestOrg(): Promise<{ id: string; ingestApiKey: string; slug: string; snmpCommunity: string }> {
   const slug = `test-org-${randomUUID().slice(0, 8)}`;
   const snmpCommunity = `test-community-${randomUUID().slice(0, 8)}`;
-  const row = await queryOne<{ id: string; ingest_api_key: string }>(
-    `INSERT INTO organisations (name, slug, snmp_community) VALUES ($1, $2, $3) RETURNING id, ingest_api_key`,
-    [`Test Org ${slug}`, slug, snmpCommunity]
+  // The plaintext key is returned to the test; only its hash is stored, as in production.
+  const ingestApiKey = generateIngestKey();
+  const row = await queryOne<{ id: string }>(
+    `INSERT INTO organisations (name, slug, snmp_community, ingest_api_key_hash)
+     VALUES ($1, $2, $3, $4) RETURNING id`,
+    [`Test Org ${slug}`, slug, snmpCommunity, hashIngestKey(ingestApiKey)]
   );
   if (!row) throw new Error("Failed to create test org");
-  return { id: row.id, ingestApiKey: row.ingest_api_key, slug, snmpCommunity };
+  return { id: row.id, ingestApiKey, slug, snmpCommunity };
 }
 
 export const TEST_PASSWORD = "test-password-123";
