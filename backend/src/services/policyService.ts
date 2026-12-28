@@ -265,9 +265,10 @@ export async function applyPolicyTimeout(orgId: string | null, policyId: string)
     const timedOut = await client.query<{
       id: string; org_id: string; aggregation_key: string; key_field: string;
       raw_event_count: number; cradle_raw_event_id: string | null; started_at: string;
+      deleted_at: string | null;
     }>(
       `SELECT e.id, e.org_id, e.aggregation_key, e.key_field,
-              e.raw_event_count, e.cradle_raw_event_id, e.started_at
+              e.raw_event_count, e.cradle_raw_event_id, e.started_at, e.deleted_at
        FROM   in_progress_events e
        JOIN   policies p ON p.id = e.policy_id
        WHERE  e.policy_id = $1
@@ -285,12 +286,12 @@ export async function applyPolicyTimeout(orgId: string | null, policyId: string)
         `INSERT INTO completed_events
            (org_id, policy_id, aggregation_key, key_field, raw_event_count,
             cradle_raw_event_id, grave_raw_event_id, started_at, ended_at,
-            status, close_reason)
-         VALUES ($1, $2, $3, $4, $5, $6, $6, $7, NOW(), 'timed_out', 'policy_timeout')
+            status, close_reason, deleted_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $6, $7, NOW(), 'timed_out', 'policy_timeout', $8)
          RETURNING id`,
         [group.org_id, policyId, group.aggregation_key, group.key_field, group.raw_event_count,
          group.cradle_raw_event_id ?? '00000000-0000-0000-0000-000000000000',
-         group.started_at]
+         group.started_at, group.deleted_at]
       ).then(r => r.rows);
 
       await client.query(

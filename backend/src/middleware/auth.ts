@@ -4,7 +4,7 @@ import { hashIngestKey } from "../services/ingestKey";
 
 // ─── API Key authentication ───────────────────────────────────────────────────
 // Protects the ingest endpoint. Each organisation has its own generated key
-// (organisations.ingest_api_key) -the key both authenticates the request and
+// (organisations.ingest_api_key_hash, SHA-256 of the key) -the key both authenticates the request and
 // resolves which org it belongs to, attached to the request as req.org.
 // Clients send the key as:  X-API-Key: <key>
 

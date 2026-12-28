@@ -42,7 +42,7 @@ const envSchema = z.object({
   // JWT_SECRET is intentionally optional here (not required like PGPASSWORD)
   // -session.ts auto-generates a random one at boot if unset, rather than
   // refusing to start, matching this codebase's existing pattern for other
-  // secrets (organisations.ingest_api_key auto-generates too). The
+  // secrets (the org ingest key auto-generates too). The
   // trade-off is documented there: sessions invalidate on every restart
   // unless this is set explicitly.
   // docker-compose.yml passes this through as "" (not unset) when the host

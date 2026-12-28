@@ -154,7 +154,16 @@ router.delete("/:id", requireRole("editor", "admin"), async (req: Request, res: 
 router.post("/:id/restore", requireRole("editor", "admin"), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const orgId = req.user!.orgId as string;
-    const restored = await restoreEventGroup(orgId, req.params.id);
+    let restored: boolean;
+    try {
+      restored = await restoreEventGroup(orgId, req.params.id);
+    } catch (err) {
+      // A newer visible group with the same key is already open
+      if ((err as { code?: string }).code === "23505") {
+        return next(createError("A newer open event group exists for this key", 409));
+      }
+      throw err;
+    }
     if (!restored) return next(createError("Hidden event group not found", 404));
     audit({
       orgId, entityType: "event_group", entityId: req.params.id, action: "event.group_restored",

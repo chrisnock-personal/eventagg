@@ -246,12 +246,13 @@ export const openApiSpec = {
 
       Organisation: {
         type: "object",
-        required: ["id","name","slug","ingestApiKey","snmpCommunity","isActive"],
+        required: ["id","name","slug","ingestApiKey","hasIngestKey","snmpCommunity","isActive"],
         properties: {
           id:            { type: "string", format: "uuid" },
           name:          { type: "string" },
           slug:          { type: "string" },
-          ingestApiKey:  { type: "string", description: "X-API-Key value for this tenant's HTTP ingest" },
+          ingestApiKey:  { type: ["string","null"], description: "Plaintext X-API-Key, only in the response that creates or regenerates the key (shown once). Stored keys are hashed, so reads return null." },
+          hasIngestKey:  { type: "boolean", description: "True when the org has an ingest key (stored as a SHA-256 hash)" },
           snmpCommunity: { type: "string", description: "v2c community devices must send" },
           isActive:      { type: "boolean" },
           createdAt:     { type: "string", format: "date-time" },
@@ -485,13 +486,38 @@ export const openApiSpec = {
       get: {
         tags: ["Events"],
         summary: "Get event group detail",
-        description: "Returns a single event group including all raw events in sequence order.",
+        description: "Returns a single event group including all raw events in sequence order. Hidden groups return 404.",
         parameters: [
           { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } },
         ],
         responses: {
           "200": { description: "Event group detail", content: { "application/json": { schema: { $ref: "#/components/schemas/EventGroupDetail" } } } },
           "404": { $ref: "#/components/responses/NotFound" },
+        },
+      },
+      delete: {
+        tags: ["Events"],
+        summary: "Hide an event group",
+        description: "Soft delete: the group and its raw events stay in the database and are hidden from lists and detail. A hidden group that times out stays hidden and sends no webhook or alert. New events with the same key open a new visible group. Requires editor, admin or superadmin role.",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        responses: {
+          "204": { description: "Hidden" },
+          "404": { $ref: "#/components/responses/NotFound" },
+          "403": { $ref: "#/components/responses/Forbidden" },
+        },
+      },
+    },
+    "/events/{id}/restore": {
+      post: {
+        tags: ["Events"],
+        summary: "Restore a hidden event group",
+        description: "Shows a hidden group again. Returns 409 if a newer visible group with the same policy and key is already open. Requires editor, admin or superadmin role.",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        responses: {
+          "204": { description: "Restored" },
+          "404": { $ref: "#/components/responses/NotFound" },
+          "409": { description: "A newer open group exists for this policy and key" },
+          "403": { $ref: "#/components/responses/Forbidden" },
         },
       },
     },

@@ -97,9 +97,10 @@ export async function runTimeoutJob(): Promise<void> {
       cradle_raw_event_id: string | null;
       started_at: string;
       last_raw_event_at: string;
+      deleted_at: string | null;
     }>(
       `SELECT e.id, e.org_id, e.policy_id, p.name AS policy_name, p.timeout_ms, e.aggregation_key, e.key_field,
-              e.raw_event_count, e.cradle_raw_event_id, e.started_at, e.last_raw_event_at
+              e.raw_event_count, e.cradle_raw_event_id, e.started_at, e.last_raw_event_at, e.deleted_at
        FROM   in_progress_events e
        JOIN   policies p ON p.id = e.policy_id AND p.org_id = e.org_id
        WHERE  p.timeout_ms IS NOT NULL
@@ -118,8 +119,8 @@ export async function runTimeoutJob(): Promise<void> {
             `INSERT INTO completed_events
                (org_id, policy_id, aggregation_key, key_field, raw_event_count,
                 cradle_raw_event_id, grave_raw_event_id, started_at, ended_at,
-                status, close_reason)
-             VALUES ($1, $2, $3, $4, $5, $6, $6, $7, NOW(), 'timed_out', 'policy_timeout')
+                status, close_reason, deleted_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $6, $7, NOW(), 'timed_out', 'policy_timeout', $8)
              RETURNING id`,
             [
               group.org_id,
@@ -129,6 +130,7 @@ export async function runTimeoutJob(): Promise<void> {
               group.raw_event_count,
               group.cradle_raw_event_id ?? '00000000-0000-0000-0000-000000000000',
               group.started_at,
+              group.deleted_at,
             ]
           ).then(r => r.rows);
 
@@ -147,6 +149,9 @@ export async function runTimeoutJob(): Promise<void> {
           );
 
           logger.info({ aggregationKey: group.aggregation_key, groupId: group.id }, "✓ Timed out");
+
+          // Hidden groups stay silent: no webhooks or SMTP alert
+          if (group.deleted_at) return;
 
           // Fire webhooks + SMTP alert after transaction commits
           const endedAt = new Date();
