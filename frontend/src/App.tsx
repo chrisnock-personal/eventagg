@@ -4746,7 +4746,15 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
 
           {/* Report card */}
           <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: `1px solid ${C.border}`, padding: "0 16px" }}>
+            <div style={{ display: "flex", flexDirection: phone ? "column" : "row", justifyContent: "space-between", alignItems: phone ? "stretch" : "center", borderBottom: `1px solid ${C.border}`, padding: phone ? "10px 12px" : "0 16px", gap: phone ? 10 : 0 }}>
+              {phone ? (
+                <select aria-label="Report section" value={reportSection} onChange={e => setReportSection(e.target.value as "overview" | "policies" | "explorer" | "audit")}
+                  style={{ width: "100%", minHeight: 44, padding: "0 12px", fontSize: 13, fontWeight: 600, fontFamily: "inherit", color: C.accent, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 6, boxSizing: "border-box" as const }}>
+                  {(["overview", "policies", "explorer", "audit"] as const).map(s => (
+                    <option key={s} value={s}>{s === "overview" ? "Overview" : s === "policies" ? "Policy Stats" : s === "explorer" ? "Event Group Performance" : "Audit Log"}</option>
+                  ))}
+                </select>
+              ) : (
               <div style={{ display: "flex" }}>
                 {(["overview", "policies", "explorer", "audit"] as const).map(s => (
                   <button key={s} onClick={() => setReportSection(s)}
@@ -4755,25 +4763,28 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
                   </button>
                 ))}
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span style={{ fontSize: 10, color: C.textMuted, fontFamily: "monospace" }}>
+              )}
+              <div style={{ display: "flex", alignItems: phone ? "stretch" : "center", gap: phone ? 8 : 10, ...(phone ? { flexDirection: "column" as const, width: "100%" } : null) }}>
+                <span style={{ fontSize: 10, color: C.textMuted, fontFamily: "monospace", overflowWrap: "anywhere" as const }}>
                   {reportSection === "overview"  && `groups opened vs closed · ${{ "all": "all time", "24h": "last 24h", "7d": "last 7 days", "30d": "last 30 days", "6m": "last 6 months" }[dateRange] ?? dateRange}`}
                   {reportSection === "policies"  && "avg · p50 · p95 durations per policy"}
                   {reportSection === "explorer"  && "click Timeline → to inspect a group"}
                 </span>
                 {(
                   <>
-                    <div style={{ width: 1, height: 20, background: C.border }} />
+                    {!phone && <div style={{ width: 1, height: 20, background: C.border }} />}
                     {/* Export button -all report sections */}
-                    <div style={{ position: "relative" }}>
+                    <div style={{ position: "relative", ...(phone ? { width: "100%" } : null) }}>
                       <button onClick={() => setShowReportExport(v => !v)}
-                        style={{ padding: "5px 10px", fontSize: 11, fontWeight: 600, border: `1px solid ${C.border}`, borderRadius: 5, background: reportExporting ? C.accentLight : showReportExport ? C.surfaceAlt : C.surface, cursor: "pointer", fontFamily: "inherit", color: reportExporting ? C.accent : C.textMid, display: "flex", alignItems: "center", gap: 5 }}>
-                        {reportExporting ? <><span style={{ width: 7, height: 7, borderRadius: "50%", background: C.accent, display: "inline-block" }} />Exporting…</> : <><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M8 2v9M5 8l3 3 3-3M2 13h12"/></svg>Export</>}
+                        style={{ padding: "5px 10px", fontSize: 11, fontWeight: 600, border: `1px solid ${C.border}`, borderRadius: 5, background: reportExporting ? C.accentLight : showReportExport ? C.surfaceAlt : C.surface, cursor: "pointer", fontFamily: "inherit", color: reportExporting ? C.accent : C.textMid, display: "flex", alignItems: "center", justifyContent: phone ? "center" : undefined, gap: 5, ...(phone ? { width: "100%", minHeight: 44, boxSizing: "border-box" as const, fontSize: 13 } : null) }}>
+                        {reportExporting ? <><span style={{ width: 7, height: 7, borderRadius: "50%", background: C.accent, display: "inline-block" }} />Exporting…</>
+                          : phone ? <>{`Export ${reportSection === "overview" ? "Overview" : reportSection === "policies" ? "Policy Stats" : reportSection === "explorer" ? "Event Group Performance" : "Audit Log"} ⬇`}</>
+                          : <><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M8 2v9M5 8l3 3 3-3M2 13h12"/></svg>Export</>}
                       </button>
                       {showReportExport && (
-                        <div style={{ position: "absolute", right: 0, top: "calc(100% + 6px)", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: "0 4px 20px rgba(0,0,0,0.12)", zIndex: 50, minWidth: 210, padding: "6px" }}>
+                      <div style={{ position: "absolute", right: 0, ...(phone ? { left: 0 } : { minWidth: 210 }), top: "calc(100% + 6px)", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: "0 4px 20px rgba(0,0,0,0.12)", zIndex: 50, padding: "6px", boxSizing: "border-box" as const }}>
                           <div style={{ padding: "4px 10px 6px", fontSize: 10, fontWeight: 700, color: C.textMuted, textTransform: "uppercase" as const, letterSpacing: "0.07em" }}>
-                            Export {reportSection === "overview" ? "Overview" : reportSection === "policies" ? "Policy Stats" : "Event Group Performance"}
+                            Export {reportSection === "overview" ? "Overview" : reportSection === "policies" ? "Policy Stats" : reportSection === "audit" ? "Audit Log" : "Event Group Performance"}
                           </div>
                           {([
                             { fmt: "PDF",  icon: "📄", desc: reportSection === "overview" ? "Summary + charts · printable" : "Table report · printable" },
