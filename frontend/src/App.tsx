@@ -1969,7 +1969,7 @@ function PctBar({ pct, color }: { pct: number; color: string }) {
 
 function AdminCard({ label, value, sub, pct, color }: { label: string; value: string; sub?: string; pct?: number; color: string }) {
   return (
-    <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: "14px 16px", flex: 1 }}>
+    <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: "14px 16px", flex: "1 1 130px", minWidth: 0 }}>
       <div style={{ fontSize: 9, fontWeight: 700, color: C.textMuted, textTransform: "uppercase" as const, letterSpacing: "0.08em", marginBottom: 6 }}>{label}</div>
       <div style={{ fontSize: 22, fontWeight: 800, fontFamily: "monospace", color }}>{value}</div>
       {sub && <div style={{ fontSize: 10, color: C.textMuted, marginTop: 2 }}>{sub}</div>}
@@ -2073,11 +2073,13 @@ function HealthPanel() {
           {/* Log viewer */}
           <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden" }}>
             <div style={{ padding: "10px 14px", borderBottom: `1px solid ${C.border}`, background: C.surfaceAlt, display: "flex", gap: 8, alignItems: "center" }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: C.textMid, textTransform: "uppercase" as const, letterSpacing: "0.07em", flex: 1 }}>Logs</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: C.textMid, textTransform: "uppercase" as const, letterSpacing: "0.07em", flex: "1 1 auto", minWidth: 0 }}>Logs</span>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", maxWidth: "100%", minWidth: 0, overflowX: "auto" }}>
               {[["backend","backend"],["backend-err","backend (error)"],["nginx","nginx (error)"],["nginx-access","nginx (access)"],["postgres","postgres"],["tls-watcher","TLS watcher"]].map(([svc, label]) => (
                 <button key={svc} onClick={() => setLogSvc(svc)} style={{ padding: "4px 10px", fontSize: 11, border: `1px solid ${logSvc === svc ? C.accent : C.border}`, borderRadius: 5, background: logSvc === svc ? C.accentLight : "none", cursor: "pointer", fontFamily: "monospace", color: logSvc === svc ? C.accent : C.textMid, fontWeight: logSvc === svc ? 700 : 400 }}>{label}</button>
               ))}
               <button onClick={rotate} disabled={rotating} style={{ padding: "4px 10px", fontSize: 11, border: `1px solid ${C.border}`, borderRadius: 5, background: "none", cursor: rotating ? "default" : "pointer", fontFamily: "inherit", color: C.textMid }}>Rotate</button>
+              </div>
             </div>
             {rotateMsg && <div style={{ padding: "6px 14px", fontSize: 11, color: C.accent, background: C.accentLight, borderBottom: `1px solid ${C.border}` }}>{rotateMsg}</div>}
             <div style={{ maxHeight: 360, overflowY: "auto", background: "#1A1916", padding: "10px 14px" }}>
@@ -2293,7 +2295,7 @@ function BackupPanel() {
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ fontSize: 17, fontWeight: 800, color: C.text }}>Backup & Restore</div>
       {info && (
-        <div style={{ display: "flex", gap: 10 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
           <AdminCard label="Database Size" value={info.db_size} color={C.info} />
           <AdminCard label="Policies" value={String(info.counts.policies ?? "—")} color={C.accent} />
           <AdminCard label="In Progress" value={String(info.counts.in_progress ?? "—")} color={C.warn} />
