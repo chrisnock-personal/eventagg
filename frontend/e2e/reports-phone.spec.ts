@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const at = "2026-01-15T10:00:00.000Z";
@@ -12,6 +13,12 @@ const stats = {
   throughput: [{ bucket: "2026-01-15T10:00:00.000Z", opened: 5, closed: 4 }],
 };
 
+// Sample audit rows (same shape as the audit API).
+const auditRows = [
+  { id: "a1", event_time: at, action: "policy.updated", entity_type: "policy", entity_id: "p1", actor: "tester", source_ip: "10.0.0.5", metadata: { name: "Orders" } },
+  { id: "a2", event_time: at, action: "user.login", entity_type: "user", entity_id: "u2", actor: "alice", source_ip: "10.0.0.9", metadata: null },
+];
+
 async function mockApi(page: Page) {
   await page.route((url) => url.pathname.startsWith("/api/"), (route) => {
     const url = new URL(route.request().url());
@@ -22,7 +29,7 @@ async function mockApi(page: Page) {
       : path === "/events" ? page1([group])
       : path === "/events/stats" ? stats
       : path === "/tenancy" ? { enabled: false }
-      : path === "/audit" ? { rows: [], total: 0 }
+      : path === "/audit" ? { rows: auditRows, total: auditRows.length }
       : {};
     return route.fulfill({ json });
   });
@@ -95,6 +102,23 @@ for (const width of [360, 390, 1280]) {
       await expect(page.getByRole("button", { name: "Export", exact: true })).toBeVisible();
     });
 
+    test("Audit Log export contains the filtered audit entries", async ({ page }) => {
+      if (phone) {
+        await page.getByRole("combobox", { name: "Report section" }).selectOption("audit");
+      } else {
+        await page.getByRole("button", { name: "Audit Log", exact: true }).click();
+      }
+      await page.getByPlaceholder("Filter by action…").fill("policy.");
+      await expect(page.getByText("user.login")).toHaveCount(0);
+      const download = page.waitForEvent("download");
+      await page.getByRole("button", { name: phone ? "Export Audit Log ⬇" : "Export", exact: true }).click();
+      await page.getByRole("button", { name: /JSON/ }).click();
+      const file = await download;
+      const json = JSON.parse(await readFile((await file.path())!, "utf8"));
+      expect(json.entries.map((e: { action: string }) => e.action)).toEqual(["policy.updated"]);
+      expect(json.filter.action).toBe("policy.");
+    });
+
     test("Export works for each section", async ({ page }) => {
       for (const s of sections) {
         if (phone) {
@@ -111,6 +135,13 @@ for (const width of [360, 390, 1280]) {
         await page.getByRole("button", { name: /JSON/ }).click();
         const file = await download;
         expect(file.suggestedFilename()).toMatch(new RegExp(`^eventagg-${s.key}-`));
+        const json = JSON.parse(await readFile((await file.path())!, "utf8"));
+        const expectedSection = { overview: "overview", policies: "policy_stats", explorer: "group_explorer", audit: "audit_log" }[s.key];
+        expect(json.section).toBe(expectedSection);
+        if (s.key === "audit") {
+          expect(json.entries).toEqual(auditRows);
+          expect(json.count).toBe(auditRows.length);
+        }
         // Let the export state settle before the next section.
         await expect(page.getByRole("button", { name: /^Export/ })).toBeVisible();
       }

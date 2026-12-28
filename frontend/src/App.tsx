@@ -3393,10 +3393,9 @@ function HeatmapChart({ tp }: { tp: { bucket: string; opened: number; closed: nu
 
 // ─── Reports -Overview ───────────────────────────────────────────────────────
 // ─── Audit Log View ───────────────────────────────────────────────────────────
-function AuditLogView() {
+function AuditLogView({ filter, setFilter }: { filter: { action: string; actor: string }; setFilter: React.Dispatch<React.SetStateAction<{ action: string; actor: string }>> }) {
   const [entries, setEntries] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter,  setFilter]  = useState<{ action: string; actor: string }>({ action: "", actor: "" });
 
   React.useEffect(() => {
     setLoading(true);
@@ -4299,6 +4298,7 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
   const [exporting,        setExporting]        = useState<string | null>(null);
   const [showReportExport, setShowReportExport] = useState(false);
   const [reportExporting,  setReportExporting]  = useState<string | null>(null);
+  const [auditFilter, setAuditFilter] = useState<{ action: string; actor: string }>({ action: "", actor: "" });
 
   // Column widths
   const [groupWidths, setGroupWidths] = useState<Record<string, number>>(Object.fromEntries(GROUP_COLS.map(c => [c.key, c.defaultWidth])));
@@ -4443,10 +4443,37 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
 
   function clearFilters() { setStatusFilter([]); setPolicyFilter([]); setKeyFilter(""); setFromFilter(""); setToFilter(""); setDateRange("all"); setBodySearch(""); setPage(1); }
 
+  async function exportAuditLog(format: "PDF" | "JSON") {
+    // Same rows as the Audit Log view: fetch like the view does, then apply the same filter.
+    const rows: any[] = await api.audit.list({ limit: 500 }).catch(() => []);
+    const entries = rows.filter(e =>
+      (!auditFilter.action || e.action?.includes(auditFilter.action)) &&
+      (!auditFilter.actor  || e.actor?.includes(auditFilter.actor))
+    );
+    const stamp = Date.now();
+    if (format === "JSON") {
+      const payload = { exportedAt: new Date(stamp).toISOString(), section: "audit_log", filter: auditFilter, count: entries.length, entries };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "eventagg-audit-" + stamp + ".json"; a.click();
+      return;
+    }
+    const esc = (v: unknown) => String(v ?? "—").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c] as string));
+    const tr = entries.map(e => "<tr><td>" + esc(e.event_time ? new Date(e.event_time).toLocaleString("en-GB") : "") + "</td><td>" + esc(e.action) + "</td><td>" + esc(e.entity_type) + "/" + esc(e.entity_id) + "</td><td>" + esc(e.actor) + "</td><td>" + esc(e.source_ip) + "</td><td>" + esc(e.aggregation_key ?? (e.metadata ? JSON.stringify(e.metadata) : "")) + "</td></tr>").join("");
+    const html = "<!DOCTYPE html><html><head><title>Audit Log</title><style>body{font-family:Georgia,serif;max-width:1000px;margin:40px auto;color:#1A1916}table{width:100%;border-collapse:collapse;font-size:11px}th{padding:5px 8px;text-align:left;font-size:9px;text-transform:uppercase;border-bottom:2px solid #E0DDD8}td{padding:7px 8px;border-bottom:1px solid #E0DDD8;font-family:monospace}@media print{body{margin:20px}}</style></head><body>"
+      + "<h1>Audit Log</h1><div>Generated " + esc(new Date(stamp).toLocaleString("en-GB")) + " · " + entries.length + " entries</div>"
+      + "<table><thead><tr><th>Time</th><th>Action</th><th>Entity</th><th>Actor</th><th>Source IP</th><th>Details</th></tr></thead><tbody>" + tr + "</tbody></table>"
+      + "<script>window.onload=function(){window.print();}</script></body></html>";
+    window.open(URL.createObjectURL(new Blob([html], { type: "text/html" })), "_blank");
+  }
+
   function handleReportExport(format: "PDF" | "JSON") {
     setShowReportExport(false);
     setReportExporting(format);
     const section = reportSection;
+    if (section === "audit") {
+      exportAuditLog(format).catch(() => {}).finally(() => setReportExporting(null));
+      return;
+    }
     setTimeout(() => {
       const rangeLabels: Record<string, string> = { "24h": "Last 24h", "7d": "Last 7 days", "30d": "Last 30 days", "6m": "Last 6 months", "all": "All time" };
 
@@ -4811,7 +4838,7 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
             {reportSection === "overview"  && <ReportsOverview  policies={policies} stats={eventStats} dateRange={dateRange} policyFilter={policyFilter} />}
             {reportSection === "policies"  && <ReportsPolicyStats policies={policies} stats={eventStats} />}
             {reportSection === "explorer"  && <ReportsGroupExplorer policies={policies} policyFilter={policyFilter} keyFilter={keyFilter} fromFilter={fromFilter} toFilter={toFilter} />}
-            {reportSection === "audit"     && <AuditLogView />}
+            {reportSection === "audit"     && <AuditLogView filter={auditFilter} setFilter={setAuditFilter} />}
           </div>
           </>
         )}
