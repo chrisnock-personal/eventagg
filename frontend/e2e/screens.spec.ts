@@ -126,7 +126,10 @@ for (const width of [360, 390, 1280]) {
       });
 
       test("Aggregation Policies lists, searches and closes", async ({ page }) => {
+        // The menu item opens a short list; the full editor is one tap further.
         await page.getByRole("button", { name: /Manage aggregation policies/ }).click();
+        await expect(page.getByText(policy.name).first()).toBeVisible();
+        await page.getByRole("button", { name: "Open full Policy Editor →" }).click();
         const panel = page.getByRole("dialog", { name: "Aggregation Policies" });
         await expect(panel).toContainText(policy.name);
         await fits(panel);
