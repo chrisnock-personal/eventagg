@@ -102,7 +102,8 @@ for (const width of [360, 390, 1280]) {
 
       for (const view of ["events", "reports"]) {
         if (view === "reports") await page.getByRole("button", { name: "Reports", exact: true }).click();
-        if (view === "reports") await page.getByRole("button", { name: "Event Group Performance" }).click();
+        if (view === "reports" && phone) await page.getByRole("combobox", { name: "Report section" }).selectOption("explorer");
+        if (view === "reports" && !phone) await page.getByRole("button", { name: "Event Group Performance" }).click();
         await noSideways();
         const open = page.getByRole("button", { name: /^Filters/ });
         if (!phone) {
