@@ -556,12 +556,24 @@ export async function softDeleteEventGroup(orgId: string, id: string): Promise<b
 }
 
 // Shows a hidden event group again. Returns false if no hidden group matches.
+// A hidden open group cannot come back while a visible open group with the same
+// key exists (the open-group index allows only one), so that case throws a 409.
 export async function restoreEventGroup(orgId: string, id: string): Promise<boolean> {
-  const ip = await queryOne<{ id: string }>(
-    `UPDATE in_progress_events SET deleted_at = NULL
-     WHERE id = $1 AND org_id = $2 AND deleted_at IS NOT NULL RETURNING id`,
-    [id, orgId]
-  );
+  let ip: { id: string } | null;
+  try {
+    ip = await queryOne<{ id: string }>(
+      `UPDATE in_progress_events SET deleted_at = NULL
+       WHERE id = $1 AND org_id = $2 AND deleted_at IS NOT NULL RETURNING id`,
+      [id, orgId]
+    );
+  } catch (err) {
+    if ((err as { code?: string }).code === "23505") {
+      const conflict = new Error("A visible open group with the same key already exists") as Error & { statusCode?: number };
+      conflict.statusCode = 409;
+      throw conflict;
+    }
+    throw err;
+  }
   if (ip) return true;
   const ce = await queryOne<{ id: string }>(
     `UPDATE completed_events SET deleted_at = NULL

@@ -246,12 +246,13 @@ export const openApiSpec = {
 
       Organisation: {
         type: "object",
-        required: ["id","name","slug","ingestApiKey","snmpCommunity","isActive"],
+        required: ["id","name","slug","ingestApiKey","hasIngestKey","snmpCommunity","isActive"],
         properties: {
           id:            { type: "string", format: "uuid" },
           name:          { type: "string" },
           slug:          { type: "string" },
-          ingestApiKey:  { type: "string", description: "X-API-Key value for this tenant's HTTP ingest" },
+          ingestApiKey:  { type: "string", nullable: true, description: "Plaintext X-API-Key for this tenant's HTTP ingest. Returned only in the create and regenerate responses; null on reads, because keys are stored as hashes." },
+          hasIngestKey:  { type: "boolean", description: "True when the organisation has an ingest key (stored as a hash)" },
           snmpCommunity: { type: "string", description: "v2c community devices must send" },
           isActive:      { type: "boolean" },
           createdAt:     { type: "string", format: "date-time" },
@@ -485,13 +486,41 @@ export const openApiSpec = {
       get: {
         tags: ["Events"],
         summary: "Get event group detail",
-        description: "Returns a single event group including all raw events in sequence order.",
+        description: "Returns a single event group including all raw events in sequence order. Hidden groups return 404.",
         parameters: [
           { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } },
         ],
         responses: {
           "200": { description: "Event group detail", content: { "application/json": { schema: { $ref: "#/components/schemas/EventGroupDetail" } } } },
           "404": { $ref: "#/components/responses/NotFound" },
+        },
+      },
+      delete: {
+        tags: ["Events"],
+        summary: "Hide an event group (editor, admin)",
+        description: "Hides the group from lists and detail. The rows are kept, so it can be restored. A hidden open group does not receive new events; a new open group opens for the same key.",
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+        ],
+        responses: {
+          "204": { description: "Group hidden" },
+          "404": { $ref: "#/components/responses/NotFound" },
+        },
+      },
+    },
+
+    "/events/{id}/restore": {
+      post: {
+        tags: ["Events"],
+        summary: "Restore a hidden event group (editor, admin)",
+        description: "Shows a hidden group again. Returns 409 when restoring a hidden open group while a visible open group with the same key exists.",
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+        ],
+        responses: {
+          "204": { description: "Group restored" },
+          "404": { $ref: "#/components/responses/NotFound" },
+          "409": { description: "A visible open group with the same key already exists" },
         },
       },
     },
@@ -1468,7 +1497,7 @@ export const openApiSpec = {
         tags: ["Organisations"],
         security: [{ cookieAuth: [] }],
         summary: "Create an organisation (superadmin)",
-        description: "Ingest key and SNMP community are generated on creation.",
+        description: "Ingest key and SNMP community are generated on creation. The plaintext ingest key is returned once, in this response.",
         requestBody: {
           required: true,
           content: {
@@ -1495,7 +1524,7 @@ export const openApiSpec = {
         tags: ["Organisations"],
         security: [{ cookieAuth: [] }],
         summary: "Update an organisation (superadmin)",
-        description: "Set regenerateKey to rotate the ingest key. A new SNMP community must be at least 12 characters and not public/private.",
+        description: "Set regenerateKey to rotate the ingest key; the new plaintext key is returned once, in this response. A new SNMP community must be at least 12 characters and not public/private.",
         requestBody: {
           required: true,
           content: {

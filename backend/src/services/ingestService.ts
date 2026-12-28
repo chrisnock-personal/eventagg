@@ -85,12 +85,14 @@ export async function ingestRawEvent(orgId: string, input: IngestInput): Promise
     const isCradle = String(cradleActual) === policy.cradle_value;
     const isGrave  = String(graveActual)  === policy.grave_value;
 
-    // 4. Find existing open group (lock row for update to prevent races)
+    // 4. Find existing open group (lock row for update to prevent races).
+    // Hidden (soft-deleted) groups are ignored, so new events open a fresh visible group.
     const existingGroup = await client
       .query<{ id: string; raw_event_count: number; cradle_raw_event_id: string | null; started_at: string }>(
         `SELECT id, raw_event_count, cradle_raw_event_id, started_at
          FROM   in_progress_events
          WHERE  policy_id = $1 AND org_id = $2 AND aggregation_key = $3
+           AND  deleted_at IS NULL
          FOR UPDATE`,
         [policy.id, orgId, aggregationKey]
       )

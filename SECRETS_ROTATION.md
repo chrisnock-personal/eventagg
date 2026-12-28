@@ -8,7 +8,7 @@ for a quiet moment and update the clients straight after.
 | Secret | Where it lives | Window? | Who notices a rotation |
 |---|---|---|---|
 | `JWT_SECRET` | env var, or the generated `/app/secrets/jwt.key` | **Yes** | Nobody, if you use the window |
-| Ingest API key | `organisations.ingest_api_key`, one per org | No | That org's HTTP ingest clients |
+| Ingest API key | `organisations.ingest_api_key_hash` (SHA-256 only), one per org | No | That org's HTTP ingest clients |
 | SNMP community | `organisations.snmp_community`, one per org | No | That org's trap senders |
 | Webhook secret | `webhooks.secret` (encrypted), one per webhook | No (see below) | That webhook's receiver |
 | `DATA_ENCRYPTION_KEY` | env var, or the generated `/app/secrets/data.key` | **Yes** | Nobody |
@@ -45,10 +45,15 @@ again. That's the point: forged sessions die with the real ones.
 
 ## Ingest API key (per org)
 
-Superadmin → Organizations → the org → **Regenerate key** (or
+Superadmin → Organizations → the org → **Rotate key** (or
 `PUT /api/v1/orgs/:id` with `{"regenerateKey": true}`). The old key stops
 working immediately, so update that org's ingest clients (`X-API-Key`)
 straight after. Other orgs are unaffected.
+
+Only a SHA-256 hash of the key is stored. The new plaintext key is shown once,
+in the Organizations panel right after you create or rotate it (and in the API
+response that returns it). Later visits show a note instead of the key. If the
+key is lost, rotate it.
 
 ## SNMP community string (per org)
 

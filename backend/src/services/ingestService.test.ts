@@ -124,3 +124,31 @@ describe("ingestService.ingestRawEvent", () => {
     ).rejects.toMatchObject({ statusCode: 404 });
   });
 });
+
+describe("ingestService with hidden open groups", () => {
+  it("opens a new visible group when the matching open group is hidden, and leaves the hidden one alone", async () => {
+    const org = await createTestOrg();
+    const policy = await makeOrderPolicy(org.id);
+    const key = randomUUID();
+    const body = { eventType: "order.created", orderId: key };
+
+    const first = await ingest(org.id, { policyId: policy.id, body });
+    await runWithOrgContext({ orgId: org.id, bypass: false }, () =>
+      queryOne(`UPDATE in_progress_events SET deleted_at = NOW() WHERE id = $1`, [first.groupId])
+    );
+
+    const second = await ingest(org.id, { policyId: policy.id, body });
+    expect(second.groupId).not.toBe(first.groupId);
+    expect(second.action).toBe("group_opened");
+
+    const rows = await runWithOrgContext({ orgId: org.id, bypass: false }, async () => ({
+      hidden: await queryOne<{ deleted_at: string | null }>(
+        `SELECT deleted_at FROM in_progress_events WHERE id = $1`, [first.groupId]),
+      visible: await queryOne<{ deleted_at: string | null }>(
+        `SELECT deleted_at FROM in_progress_events WHERE id = $1`, [second.groupId]),
+    }));
+    expect(rows.hidden?.deleted_at).toBeTruthy();
+    expect(rows.visible?.deleted_at).toBeNull();
+  });
+});
+

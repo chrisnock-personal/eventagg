@@ -111,8 +111,9 @@ what's left:
 3. **SNMPv3** (USM authPriv: HMAC-SHA + AES) in the hand-written BER
    receiver. v2c communities are now fail-closed and random, but still sent
    in clear.
-4. **Hash ingest API keys** (`organisations.ingest_api_key` is plaintext and
-   looked up by value): store SHA-256, show the key once on create/regenerate.
+4. ~~**Hash ingest API keys**~~ *Done in PR #55 (migration 029), pending merge.*
+   Keys are stored as SHA-256 in `organisations.ingest_api_key_hash` and shown
+   once on create/rotate.
 5. **Postgres data at rest** (the `pgdata` volume) isn't encrypted; host disk
    encryption is the practical fix.
 6. **Postgres TLS** if the database ever leaves the container (`PGSSL` uses

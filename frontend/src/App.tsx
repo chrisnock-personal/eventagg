@@ -2863,7 +2863,7 @@ function OrganizationsPanel() {
                     <span style={{ fontSize: 9, color: C.textMuted, fontFamily: "monospace" }}>{org.slug}</span>
                     {!org.isActive && <span style={{ fontSize: 9, color: C.textMuted, fontStyle: "italic" }}>inactive</span>}
                   </div>
-                  <div style={{ fontSize: 10, color: C.textMuted, fontFamily: "monospace", marginTop: 3, display: "flex", alignItems: "center", gap: 6 }}>
+                  <div style={{ fontSize: 10, color: C.textMuted, fontFamily: "monospace", marginTop: 3, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, wordBreak: "break-all" }}>
                     {(freshKeys[org.id] ?? org.ingestApiKey) ? (
                       <>
                         Ingest key: {revealed[org.id] ? (freshKeys[org.id] ?? org.ingestApiKey) : "•".repeat(24)}
