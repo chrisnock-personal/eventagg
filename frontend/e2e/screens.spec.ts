@@ -126,7 +126,7 @@ for (const width of [360, 390, 1280]) {
       });
 
       test("Aggregation Policies lists, searches and closes", async ({ page }) => {
-        await page.getByRole("button", { name: /^Policies/ }).click();
+        await page.getByRole("button", { name: /Manage aggregation policies/ }).click();
         const panel = page.getByRole("dialog", { name: "Aggregation Policies" });
         await expect(panel).toContainText(policy.name);
         await fits(panel);
@@ -143,12 +143,12 @@ for (const width of [360, 390, 1280]) {
       });
 
       test("Webhooks lists configured endpoints and goes back", async ({ page }) => {
-        await page.getByRole("button", { name: /^Webhooks/ }).click();
+        await page.getByRole("button", { name: /Notify external endpoints/ }).click();
         await expect(page.getByText(webhook.name, { exact: true })).toBeVisible();
         await fits(page.locator("html"));
         await page.screenshot({ path: `test-results/${width}-webhooks.png`, animations: "disabled" });
         await page.getByRole("button", { name: "Back", exact: true }).click();
-        await expect(page.getByRole("button", { name: /^Webhooks/ })).toBeVisible();
+        await expect(page.getByRole("button", { name: /Notify external endpoints/ })).toBeVisible();
       });
     });
   });
