@@ -77,6 +77,10 @@ services:
       # Lockout recovery: "true" resets the admin's password at boot (to
       # ADMIN_PASSWORD, or a generated one printed to the log). Remove after.
       ADMIN_PASSWORD_RESET: "${ADMIN_PASSWORD_RESET:-false}"
+      # Completed-event retention. Off by default (owner decides).
+      EVENT_RETENTION_ENABLED: "${EVENT_RETENTION_ENABLED:-false}"
+      EVENT_RETENTION_DAYS: "${EVENT_RETENTION_DAYS:-365}"
+      EVENT_RETENTION_MAX_GB: "${EVENT_RETENTION_MAX_GB:-10}"
       # ── SNMP trap receiver ───────────────────────────────────────────────
       SNMP_ENABLED: "${SNMP_ENABLED:-true}"
       SNMP_PORT: "${SNMP_PORT:-1162}"
