@@ -8,6 +8,9 @@ tagging, but versions are noted where meaningful.
 ## [Unreleased]
 
 ### Fixed
+- On phones, the event and policy panels and the policy editor fill the screen
+  with a back button and one column, close buttons are bigger, the event tables
+  show as a list, and long label rows stack.
 - Backup and restore failed on `policies`, `users` and `audit_log` since
   row-level security was added (migrations 023/024): `pg_dump` refuses
   FORCE-RLS tables, and restored rows failed the policies' `WITH CHECK`.
