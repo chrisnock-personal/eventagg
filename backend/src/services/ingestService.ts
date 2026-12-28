@@ -1,6 +1,7 @@
 import { PoolClient } from "pg";
 import { withTransaction } from "../db/pool";
 import { Policy, AuditAction } from "../types";
+import { hashIngestKey } from "./ingestKey";
 import { triggerWebhooks, WebhookGroupPayload } from "./webhookService";
 import { logger } from "../logger";
 
@@ -334,7 +335,7 @@ async function insertRawEvent(
       opts.isGrave,
       JSON.stringify(opts.body),
       opts.sourceIp ?? null,
-      opts.apiKey ?? null,
+      opts.apiKey ? hashIngestKey(opts.apiKey) : null,
       opts.eventSequenceNumber ?? null,
     ]
   );

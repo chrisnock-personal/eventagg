@@ -99,7 +99,7 @@ export async function getEventPerformance(orgId: string, filters: EventQueryFilt
   inProgressAging:  EventGroupSummary[];
   durationHistogram: { bucket: string; minMs: number; maxMs: number; count: number }[];
 }> {
-  const conditions: string[] = [`e.org_id = $1`];
+  const conditions: string[] = [`e.org_id = $1`, `e.deleted_at IS NULL`];
   const params: unknown[] = [orgId];
   let i = 2;
   if (filters.policyId)       { conditions.push(`e.policy_id = $${i++}`);          params.push(filters.policyId); }
@@ -184,7 +184,7 @@ export async function getEventStats(orgId: string, filters: EventQueryFilters): 
 }> {
   const status = filters.status ?? "all";
 
-  const conditions: string[] = [`e.org_id = $1`];
+  const conditions: string[] = [`e.org_id = $1`, `e.deleted_at IS NULL`];
   const params: unknown[] = [orgId];
   let i = 2;
   if (filters.policyId)       { conditions.push(`e.policy_id = $${i++}`);              params.push(filters.policyId); }
@@ -313,7 +313,7 @@ export async function listEvents(
     store: "in_progress" | "completed",
     paramOffset: number
   ): { where: string; params: unknown[] } => {
-    const conditions: string[] = [`e.org_id = $${paramOffset}`];
+    const conditions: string[] = [`e.org_id = $${paramOffset}`, `e.deleted_at IS NULL`];
     const params: unknown[] = [orgId];
     let i = paramOffset + 1;
 
@@ -472,7 +472,7 @@ export async function getEventById(
     `SELECT e.*, p.name AS policy_name
      FROM   in_progress_events e
      JOIN   policies p ON p.id = e.policy_id
-     WHERE  e.id = $1 AND e.org_id = $2`,
+     WHERE  e.id = $1 AND e.org_id = $2 AND e.deleted_at IS NULL`,
     [id, orgId]
   );
 
@@ -489,7 +489,7 @@ export async function getEventById(
     `SELECT e.*, p.name AS policy_name
      FROM   completed_events e
      JOIN   policies p ON p.id = e.policy_id
-     WHERE  e.id = $1 AND e.org_id = $2`,
+     WHERE  e.id = $1 AND e.org_id = $2 AND e.deleted_at IS NULL`,
     [id, orgId]
   );
 
@@ -534,4 +534,39 @@ export async function getRawEventsForEvent(
   const detail = await getEventById(orgId, groupId);
   if (!detail) return null;
   return detail.rawEvents;
+}
+
+// ─── Soft delete (hide and restore) ───────────────────────────────────────────
+
+// Hides an event group. The rows stay in the database, so restoreEventGroup
+// can bring them back. Returns false if no visible group matches.
+export async function softDeleteEventGroup(orgId: string, id: string): Promise<boolean> {
+  const ip = await queryOne<{ id: string }>(
+    `UPDATE in_progress_events SET deleted_at = NOW()
+     WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL RETURNING id`,
+    [id, orgId]
+  );
+  if (ip) return true;
+  const ce = await queryOne<{ id: string }>(
+    `UPDATE completed_events SET deleted_at = NOW()
+     WHERE id = $1 AND org_id = $2 AND deleted_at IS NULL RETURNING id`,
+    [id, orgId]
+  );
+  return Boolean(ce);
+}
+
+// Shows a hidden event group again. Returns false if no hidden group matches.
+export async function restoreEventGroup(orgId: string, id: string): Promise<boolean> {
+  const ip = await queryOne<{ id: string }>(
+    `UPDATE in_progress_events SET deleted_at = NULL
+     WHERE id = $1 AND org_id = $2 AND deleted_at IS NOT NULL RETURNING id`,
+    [id, orgId]
+  );
+  if (ip) return true;
+  const ce = await queryOne<{ id: string }>(
+    `UPDATE completed_events SET deleted_at = NULL
+     WHERE id = $1 AND org_id = $2 AND deleted_at IS NOT NULL RETURNING id`,
+    [id, orgId]
+  );
+  return Boolean(ce);
 }

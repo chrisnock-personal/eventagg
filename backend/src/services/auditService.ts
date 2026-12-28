@@ -17,6 +17,8 @@ export type AuditAction =
   | "event.timed_out"
   | "event.group_opened"
   | "event.group_completed"
+  | "event.group_deleted"
+  | "event.group_restored"
   | "webhook.created"
   | "webhook.updated"
   | "webhook.deleted"

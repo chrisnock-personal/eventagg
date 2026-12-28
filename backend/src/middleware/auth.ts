@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { queryOne } from "../db/pool";
+import { hashIngestKey } from "../services/ingestKey";
 
 // ─── API Key authentication ───────────────────────────────────────────────────
 // Protects the ingest endpoint. Each organisation has its own generated key
@@ -23,8 +24,8 @@ export async function requireApiKey(req: Request, res: Response, next: NextFunct
   }
 
   const org = await queryOne<{ id: string; name: string }>(
-    `SELECT id, name FROM organisations WHERE ingest_api_key = $1 AND is_active = TRUE`,
-    [providedKey]
+    `SELECT id, name FROM organisations WHERE ingest_api_key_hash = $1 AND is_active = TRUE`,
+    [hashIngestKey(providedKey)]
   );
   if (!org) {
     res.status(401).json({

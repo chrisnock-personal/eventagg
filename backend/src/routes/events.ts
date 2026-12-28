@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { z } from "zod";
-import { listEvents, getEventById, getRawEventsForEvent, getEventStats, getEventPerformance } from "../services/eventService";
+import { listEvents, getEventById, getRawEventsForEvent, getEventStats, getEventPerformance, softDeleteEventGroup, restoreEventGroup } from "../services/eventService";
+import { audit } from "../services/auditService";
 import { createError } from "../middleware/errorHandler";
 import { statsCache, performanceCache, cacheKey } from "../cache";
 import { TIMEOUTS } from "../middleware/timeout";
@@ -130,13 +131,35 @@ router.get("/:id/raw-events", async (req: Request, res: Response, next: NextFunc
   }
 });
 
-// DELETE /api/v1/events/:id  (soft delete - audit log only, not yet implemented as a DB field for brevity)
+// DELETE /api/v1/events/:id  (hides the group; it can be restored)
 router.delete("/:id", requireRole("editor", "admin"), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const orgId = req.user!.orgId as string;
     const group = await getEventById(orgId, req.params.id);
     if (!group) return next(createError("Event group not found", 404));
-    // Soft delete is recorded in audit_log; extend with a deleted_at column via migration as needed
+    const hidden = await softDeleteEventGroup(orgId, group.id);
+    if (!hidden) return next(createError("Event group not found", 404));
+    audit({
+      orgId, entityType: "event_group", entityId: group.id, action: "event.group_deleted",
+      policyId: group.policyId, aggregationKey: group.aggregationKey,
+      actor: req.user!.username, sourceIp: req.ip,
+    });
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/v1/events/:id/restore  (shows a hidden group again)
+router.post("/:id/restore", requireRole("editor", "admin"), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const orgId = req.user!.orgId as string;
+    const restored = await restoreEventGroup(orgId, req.params.id);
+    if (!restored) return next(createError("Hidden event group not found", 404));
+    audit({
+      orgId, entityType: "event_group", entityId: req.params.id, action: "event.group_restored",
+      actor: req.user!.username, sourceIp: req.ip,
+    });
     res.status(204).send();
   } catch (err) {
     next(err);
