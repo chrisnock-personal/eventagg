@@ -40,10 +40,12 @@ async function mockApi(page: Page) {
 const fits = async (box: Locator) =>
   expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 
+// The browser lays out in 1/64 px steps, so a 44 px minimum can read 43.99999 px. Round to 0.01 px first.
+const px = (n: number) => Math.round(n * 100) / 100;
 const bigEnough = async (button: Locator) => {
   const box = (await button.boundingBox())!;
-  expect(box.width).toBeGreaterThanOrEqual(44);
-  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(px(box.width)).toBeGreaterThanOrEqual(44);
+  expect(px(box.height)).toBeGreaterThanOrEqual(44);
 };
 
 for (const width of [360, 390, 1280]) {
