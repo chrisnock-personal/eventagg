@@ -86,7 +86,8 @@ jobs:
       - run: npm audit --audit-level=high
 
   frontend:
-    runs-on: ubuntu-latest
+    # Playwright 1.57 does not support ubuntu-latest (26.04) for Chromium.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: frontend
