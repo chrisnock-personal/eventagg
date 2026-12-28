@@ -8,9 +8,26 @@ import { createUser } from "./services/userService";
 import { initSecretBox, encryptSecret, decryptSecret, needsReencrypt } from "./services/secretBox";
 import { startSnmpReceiver, stopSnmpReceiver } from "./snmp/trapReceiver";
 import { triggerWebhooks } from "./services/webhookService";
+import { cullCompletedEvents, retentionFromEnv } from "./services/eventRetention";
 import { sendGroupTimedOutAlert } from "./services/smtpService";
 import { logger } from "./logger";
 import app from "./app";
+
+// ─── Completed-event retention ───────────────────────────────────────────────
+// OFF unless EVENT_RETENTION_ENABLED=true (owner decides). Runs across every
+// org, like the partition job, so it uses the same bypass context.
+export async function runEventRetentionJob(): Promise<void> {
+  const opts = retentionFromEnv();
+  if (!opts.enabled) return;
+  await runWithOrgContext({ orgId: null, bypass: true }, async () => {
+    try {
+      const r = await cullCompletedEvents(query, opts);
+      logger.info({ ...r }, "🧹  Event retention job: done");
+    } catch (err) {
+      logger.error({ err }, "🧹  Event retention job error");
+    }
+  });
+}
 
 // ─── Auto-partition management ────────────────────────────────────────────────
 // Ensures completed_events partitions exist for the current + next 3 quarters.
@@ -302,6 +319,10 @@ async function start(): Promise<void> {
     runPartitionJob();
     const partitionJobInterval = setInterval(runPartitionJob, 24 * 60 * 60_000);
 
+    // Start completed-event retention (off unless EVENT_RETENTION_ENABLED=true)
+    runEventRetentionJob();
+    const retentionJobInterval = setInterval(runEventRetentionJob, 24 * 60 * 60_000);
+
     // Start SNMP trap receiver
     await syncDefaultSnmpCommunity();
     startSnmpReceiver({
@@ -314,6 +335,7 @@ async function start(): Promise<void> {
       logger.info({ signal }, "Signal received -shutting down gracefully");
       clearInterval(timeoutJobInterval);
       clearInterval(partitionJobInterval);
+      clearInterval(retentionJobInterval);
       stopSnmpReceiver();
       statsCache.destroy();
       performanceCache.destroy();
