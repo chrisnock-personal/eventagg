@@ -58,6 +58,71 @@ for (const width of [360, 390, 1280]) {
       await expect(sheet).toHaveCount(0);
     });
 
+    test("main page header, totals and filters", async ({ page }) => {
+      const noSideways = () => fits(page.locator("html"));
+      await expect(page.getByText("GET /api/v1/events")).toBeVisible();
+      await noSideways();
+
+      // Header and view switch
+      await expect(page.getByText("event streams, swallowed whole")).toBeVisible({ visible: !phone });
+      await page.getByRole("button", { name: "Auto-refresh" }).click();
+      await expect(page.getByRole("button", { name: phone ? "Live" : "Live · 10s", exact: true })).toBeVisible();
+      await noSideways();
+      await expect(page.getByRole("button", { name: "Reports", exact: true })).toHaveCount(1);
+      if (phone) {
+        const reports = (await page.getByRole("button", { name: "Reports", exact: true }).boundingBox())!;
+        expect(reports.y).toBeGreaterThan(56);
+        await bigEnough(page.getByRole("button", { name: "Menu" }));
+        await page.getByRole("button", { name: "Menu" }).click();
+        await expect(page.getByText("tester")).toBeVisible();
+        await expect(page.getByText("event streams, swallowed whole")).toBeVisible();
+        await page.getByRole("button", { name: "Menu" }).click();
+      }
+
+      // Totals: all six, and on phones Event Groups takes the full row
+      const totals = page.getByRole("group", { name: "Totals" });
+      for (const label of ["Event Groups", "Completed", "In Progress", "Timed Out", "Policies", "Raw Events"]) await expect(totals).toContainText(label);
+      const [wide, half] = [(await totals.locator("> div").nth(0).boundingBox())!, (await totals.locator("> div").nth(1).boundingBox())!];
+      expect(wide.width / half.width).toBeCloseTo(phone ? 2 : 1, 0);
+
+      for (const view of ["events", "reports"]) {
+        if (view === "reports") await page.getByRole("button", { name: "Reports", exact: true }).click();
+        if (view === "reports") await page.getByRole("button", { name: "Event Group Performance" }).click();
+        await noSideways();
+        const open = page.getByRole("button", { name: /^Filters/ });
+        if (!phone) {
+          await expect(open).toHaveCount(0);
+          await expect(page.getByRole("textbox", { name: "Key" })).toBeVisible();
+          continue;
+        }
+        await expect(page.getByRole("textbox", { name: "Key" })).toHaveCount(0);
+        await bigEnough(open);
+        await expect(open).toContainText("1 active");
+        await page.screenshot({ path: `test-results/${width}-${view}.png`, animations: "disabled", fullPage: true });
+        await open.click();
+        const sheet = page.getByRole("group", { name: "Filters" });
+        for (const label of ["Status", "Policy", "Date", "Key", "Body"]) await expect(sheet.getByText(label, { exact: true })).toBeVisible();
+        await sheet.getByRole("textbox", { name: "Key" }).fill("ORD-1");
+        await sheet.getByRole("textbox", { name: "Body" }).fill("amount=5");
+        await sheet.getByRole("button", { name: "All policies" }).click();
+        await noSideways();
+        await sheet.getByRole("button", { name: policy.name.slice(0, 20) }).click();
+        await sheet.getByText("Filters", { exact: true }).click(); // closes the policy list
+        await sheet.getByRole("combobox").first().selectOption("custom");
+        await expect(sheet.getByText("Custom range")).toBeVisible({ visible: view === "events" });
+        await noSideways();
+        await page.screenshot({ path: `test-results/${width}-${view}-filters.png`, animations: "disabled", fullPage: true });
+        for (const name of ["Done", "Clear all", "Apply"]) await bigEnough(sheet.getByRole("button", { name, exact: true }));
+        await sheet.getByRole("button", { name: "Clear all", exact: true }).click();
+        await expect(sheet.getByRole("textbox", { name: "Key" })).toHaveValue("");
+        await expect(sheet.getByRole("textbox", { name: "Body" })).toHaveValue("");
+        await sheet.getByRole("button", { name: "Apply" }).click();
+        await expect(open).not.toContainText("active");
+        await page.reload();
+        if (view === "reports") break;
+      }
+    });
+
     test("policy drawer and editor", async ({ page }) => {
       await page.getByRole("button", { name: "Menu" }).click();
       await page.getByRole("button", { name: /Manage aggregation policies/ }).click();

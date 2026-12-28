@@ -1009,13 +1009,13 @@ function classifyBodySearch(s: string): "pair" | "freetext" | "empty" {
 }
 
 // ─── Compact Select ───────────────────────────────────────────────────────────
-function CompactSelect({ value, onChange, options }: {
-  value: string; onChange: (v: string) => void; options: { value: string; label: string }[];
+function CompactSelect({ value, onChange, options, block }: {
+  value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; block?: boolean;
 }) {
   const isDefault = value === options[0]?.value;
   return (
     <div style={{ position: "relative", flexShrink: 0 }}>
-      <select value={value} onChange={e => onChange(e.target.value)}
+      <select aria-label={block ? options[0]?.label : undefined} value={value} onChange={e => onChange(e.target.value)}
         style={{
           appearance: "none" as const,
           border: `1px solid ${isDefault ? C.border : C.accent + "80"}`,
@@ -1030,6 +1030,7 @@ function CompactSelect({ value, onChange, options }: {
           outline: "none",
           whiteSpace: "nowrap" as const,
           transition: "all 0.15s",
+          ...(block ? { width: "100%", minHeight: 44 } : null),
         }}>
         {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
@@ -1044,8 +1045,8 @@ function CompactSelect({ value, onChange, options }: {
 
 // ─── Policy Multi-Select ──────────────────────────────────────────────────────
 // selected = array of INCLUDED policy IDs. Empty array = all policies selected.
-function PolicyMultiSelect({ policies, selected, onChange }: {
-  policies: Policy[]; selected: string[]; onChange: (v: string[]) => void;
+function PolicyMultiSelect({ policies, selected, onChange, block }: {
+  policies: Policy[]; selected: string[]; onChange: (v: string[]) => void; block?: boolean;
 }) {
   const [open,   setOpen]   = useState(false);
   const [search, setSearch] = useState("");
@@ -1092,7 +1093,7 @@ function PolicyMultiSelect({ policies, selected, onChange }: {
   return (
     <div ref={ref} style={{ position: "relative", flexShrink: 0 }}>
       <button onClick={() => setOpen(o => !o)}
-        style={{ display: "flex", alignItems: "center", gap: 6, border: `1px solid ${isFiltered ? C.accent + "80" : C.border}`, borderRadius: 6, padding: "6px 10px", fontSize: 12, fontFamily: "inherit", fontWeight: isFiltered ? 600 : 400, color: isFiltered ? C.accent : C.textMid, background: isFiltered ? C.accentLight : C.surfaceAlt, cursor: "pointer", outline: "none", whiteSpace: "nowrap" as const, transition: "all 0.15s" }}>
+        style={{ display: "flex", alignItems: "center", gap: 6, border: `1px solid ${isFiltered ? C.accent + "80" : C.border}`, borderRadius: 6, padding: "6px 10px", fontSize: 12, fontFamily: "inherit", fontWeight: isFiltered ? 600 : 400, color: isFiltered ? C.accent : C.textMid, background: isFiltered ? C.accentLight : C.surfaceAlt, cursor: "pointer", outline: "none", whiteSpace: "nowrap" as const, transition: "all 0.15s", ...(block ? { width: "100%", minHeight: 44 } : null) }}>
         {buttonLabel()}
         {isFiltered && <span style={{ width: 6, height: 6, borderRadius: "50%", background: C.accent, display: "inline-block", flexShrink: 0 }} />}
         <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke={isFiltered ? C.accent : C.textMuted} strokeWidth="2" style={{ flexShrink: 0 }}>
@@ -1101,7 +1102,7 @@ function PolicyMultiSelect({ policies, selected, onChange }: {
       </button>
 
       {open && (
-        <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 100, width: 280, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: "0 4px 20px rgba(0,0,0,0.12)", overflow: "hidden" }}>
+        <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 100, width: block ? "100%" : 280, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: "0 4px 20px rgba(0,0,0,0.12)", overflow: "hidden" }}>
 
           {/* Search */}
           <div style={{ padding: "8px 10px", borderBottom: `1px solid ${C.border}`, position: "relative" }}>
@@ -1158,9 +1159,9 @@ function PolicyMultiSelect({ policies, selected, onChange }: {
   );
 }
 // Rests at a comfortable width sharing available space; expands on focus
-function ExpandingInput({ label, value, onChange, placeholder, mono = false, helpContent }: {
+function ExpandingInput({ label, value, onChange, placeholder, mono = false, helpContent, block }: {
   label: string; value: string; onChange: (v: string) => void;
-  placeholder?: string; mono?: boolean; helpContent?: React.ReactNode;
+  placeholder?: string; mono?: boolean; helpContent?: React.ReactNode; block?: boolean;
 }) {
   const [focused,  setFocused]  = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -1203,13 +1204,17 @@ function ExpandingInput({ label, value, onChange, placeholder, mono = false, hel
         alignItems: "center",
         gap: 6,
         transition: "all 0.2s ease",
+        ...(block ? { minHeight: 44 } : null),
       }}>
+        {!block && <>
         <span style={{ fontSize: 10, fontWeight: 700, color: hasVal ? activeColor : C.textMuted, textTransform: "uppercase" as const, letterSpacing: "0.07em", flexShrink: 0, userSelect: "none" as const }}>
           {label}
         </span>
         <div style={{ width: 1, height: 12, background: C.border, flexShrink: 0 }} />
+        </>}
         <input
           ref={inputRef}
+          aria-label={label}
           value={value}
           onChange={e => onChange(e.target.value)}
           onFocus={() => setFocused(true)}
@@ -1268,6 +1273,7 @@ function StatsBar({ events, eventsTotal, policies, eventStats }: {
   policies: Policy[];
   eventStats?: EventStats | null;
 }) {
+  const phone = usePhone();
   const total      = eventStats ? eventStats.totalGroups  : eventsTotal;
   const completed  = eventStats ? eventStats.completed    : events.filter(e => e.status === "completed").length;
   const inProgress = eventStats ? eventStats.inProgress   : events.filter(e => e.status === "in_progress").length;
@@ -1286,14 +1292,55 @@ function StatsBar({ events, eventsTotal, policies, eventStats }: {
     { label: "Raw Events",   value: String(rawEvtCount),        sub: null,                    color: C.info    },
   ];
   return (
-    <div style={{ display: "flex", gap: 1, marginBottom: 20 }}>
-      {cells.map(c => (
-        <div key={c.label} style={{ flex: 1, background: C.surface, border: `1px solid ${C.border}`, padding: "12px 16px" }}>
-          <div style={{ fontSize: 22, fontWeight: 800, color: c.color, fontFamily: "monospace", letterSpacing: "-0.02em", lineHeight: 1 }}>{c.value}</div>
+    <div role="group" aria-label="Totals" style={phone ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1, marginBottom: 14 } : { display: "flex", gap: 1, marginBottom: 20 }}>
+      {cells.map((c, i) => (
+        <div key={c.label} style={{ flex: 1, gridColumn: phone && i === 0 ? "1 / -1" : undefined, minWidth: phone ? 0 : undefined, background: C.surface, border: `1px solid ${C.border}`, padding: "12px 16px" }}>
+          <div style={{ fontSize: phone ? 20 : 22, fontWeight: 800, color: c.color, fontFamily: "monospace", letterSpacing: "-0.02em", lineHeight: 1 }}>{c.value}</div>
           <div style={{ fontSize: 10, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginTop: 3 }}>{c.label}</div>
           {c.sub && <div style={{ fontSize: 10, color: c.color, marginTop: 3, opacity: 0.7 }}>{c.sub}</div>}
         </div>
       ))}
+    </div>
+  );
+}
+
+// ─── Phone filters ────────────────────────────────────────────────────────────
+// Desktop keeps one row of controls. On phones they sit behind one "Filters"
+// button that opens a full-width panel. Filters apply as soon as they change,
+// so "Apply" and "Done" only close the panel.
+function FilterRow({ phone, open, setOpen, active, onClear, children }: {
+  phone: boolean; open: boolean; setOpen: (v: boolean) => void; active: number; onClear: () => void; children: React.ReactNode;
+}) {
+  if (!phone) return <div style={{ display: "flex", gap: 8, alignItems: "center" }}>{children}</div>;
+  const btn: React.CSSProperties = { minHeight: 44, padding: "0 14px", border: `1px solid ${C.border}`, borderRadius: 6, background: C.surface, color: C.textMid, fontSize: 12, fontWeight: 600, fontFamily: "inherit", cursor: "pointer" };
+  if (!open) return (
+    <button onClick={() => setOpen(true)} aria-expanded={false}
+      style={{ ...btn, width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", borderRadius: 8, fontSize: 13, fontWeight: 400, color: C.text }}>
+      <span>Filters</span>
+      {active > 0 && <span style={{ fontSize: 11, fontFamily: "monospace", color: C.accent, background: C.accentLight, borderRadius: 99, padding: "2px 8px" }}>{active} active</span>}
+    </button>
+  );
+  return (
+    <div role="group" aria-label="Filters" style={{ border: `1px solid ${C.accent}`, borderRadius: 12, padding: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <b style={{ fontSize: 13 }}>Filters</b>
+        <button onClick={() => setOpen(false)} style={btn}>Done</button>
+      </div>
+      {children}
+      <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+        <button onClick={onClear} style={{ ...btn, flex: 1 }}>Clear all</button>
+        <button onClick={() => setOpen(false)} style={{ ...btn, flex: 1, borderColor: C.accent, background: C.accent, color: "#fff" }}>Apply</button>
+      </div>
+    </div>
+  );
+}
+
+function FilterField({ phone, label, children }: { phone: boolean; label: string; children: React.ReactNode }) {
+  if (!phone) return <>{children}</>;
+  return (
+    <div>
+      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: C.textMuted, textTransform: "uppercase", margin: "8px 0 4px" }}>{label}</div>
+      {children}
     </div>
   );
 }
@@ -1305,8 +1352,8 @@ const STATUS_OPTIONS = [
   { value: "timed_out",   label: "Timed Out",   color: C.timeout },
 ];
 
-function StatusMultiSelect({ selected, onChange }: {
-  selected: string[]; onChange: (v: string[]) => void;
+function StatusMultiSelect({ selected, onChange, block }: {
+  selected: string[]; onChange: (v: string[]) => void; block?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
@@ -1347,7 +1394,7 @@ function StatusMultiSelect({ selected, onChange }: {
   return (
     <div ref={ref} style={{ position: "relative", flexShrink: 0 }}>
       <button onClick={() => setOpen(o => !o)}
-        style={{ display: "flex", alignItems: "center", gap: 6, border: `1px solid ${isFiltered ? activeColor + "80" : C.border}`, borderRadius: 6, padding: "6px 10px", fontSize: 12, fontFamily: "inherit", fontWeight: isFiltered ? 600 : 400, color: isFiltered ? activeColor : C.textMid, background: isFiltered ? activeColor + "14" : C.surfaceAlt, cursor: "pointer", outline: "none", whiteSpace: "nowrap" as const, transition: "all 0.15s" }}>
+        style={{ display: "flex", alignItems: "center", gap: 6, border: `1px solid ${isFiltered ? activeColor + "80" : C.border}`, borderRadius: 6, padding: "6px 10px", fontSize: 12, fontFamily: "inherit", fontWeight: isFiltered ? 600 : 400, color: isFiltered ? activeColor : C.textMid, background: isFiltered ? activeColor + "14" : C.surfaceAlt, cursor: "pointer", outline: "none", whiteSpace: "nowrap" as const, transition: "all 0.15s", ...(block ? { width: "100%", minHeight: 44 } : null) }}>
         {buttonLabel()}
         {isFiltered && <span style={{ width: 6, height: 6, borderRadius: "50%", background: activeColor, display: "inline-block", flexShrink: 0 }} />}
         <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke={isFiltered ? activeColor : C.textMuted} strokeWidth="2" style={{ flexShrink: 0 }}>
@@ -1356,7 +1403,7 @@ function StatusMultiSelect({ selected, onChange }: {
       </button>
 
       {open && (
-        <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 100, width: 200, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: "0 4px 20px rgba(0,0,0,0.12)", overflow: "hidden" }}>
+        <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 100, width: block ? "100%" : 200, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: "0 4px 20px rgba(0,0,0,0.12)", overflow: "hidden" }}>
           {/* All row */}
           <div style={{ padding: "6px 12px", borderBottom: `1px solid ${C.border}`, background: C.surfaceAlt, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <button onClick={() => onChange([])}
@@ -2876,7 +2923,9 @@ function OrganizationsPanel() {
 // ─── Admin view type ──────────────────────────────────────────────────────────
 type AdminView = "health" | "audit-admin" | "import-export" | "backup" | "db" | "data-retention" | "settings" | "organizations";
 
-function BurgerMenu({ user, policies, appUsers, onSignOut, onUsersChanged, onOpenPolicies, onIngest, onAdminNav }: {
+const TAGLINE = "event streams, swallowed whole";
+
+function BurgerMenu({ user, policies, appUsers, onSignOut, onUsersChanged, onOpenPolicies, onIngest, onAdminNav, phone }: {
   user: import("./api").SessionUser;
   policies: Policy[];
   appUsers: import("./api").AppUser[];
@@ -2885,6 +2934,7 @@ function BurgerMenu({ user, policies, appUsers, onSignOut, onUsersChanged, onOpe
   onOpenPolicies: () => void;
   onIngest: () => void;
   onAdminNav: (view: AdminView) => void;
+  phone: boolean;
 }) {
   const [open,    setOpen]    = useState(false);
   const [section, setSection] = useState<null | "policies" | "accounts" | "snmp" | "webhooks">(null);
@@ -2937,7 +2987,7 @@ function BurgerMenu({ user, policies, appUsers, onSignOut, onUsersChanged, onOpe
   return (
     <div ref={menuRef} style={{ position: "relative" }}>
       <button onClick={() => { setOpen(o => !o); setSection(null); setShowAdd(false); setErr(""); }}
-        style={{ width: 36, height: 36, border: `1px solid ${open ? C.accent : C.border}`, borderRadius: 7, background: open ? C.accentLight : C.surface, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, padding: 0 }}
+        style={{ width: phone ? 44 : 36, height: phone ? 44 : 36, border: `1px solid ${open ? C.accent : C.border}`, borderRadius: 7, background: open ? C.accentLight : C.surface, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, padding: 0 }}
         title="Menu">
         {[0,1,2].map(i => (
           <div key={i} style={{ width: 16, height: 2, background: open ? C.accent : C.textMid, borderRadius: 1, transition: "all 0.15s",
@@ -2947,13 +2997,14 @@ function BurgerMenu({ user, policies, appUsers, onSignOut, onUsersChanged, onOpe
       </button>
 
       {open && (
-        <div style={{ position: "absolute", top: "calc(100% + 8px)", right: 0, width: section ? 400 : 220, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, boxShadow: "0 8px 32px rgba(0,0,0,0.14)", zIndex: 200, overflow: "hidden" }}>
+        <div style={{ position: "absolute", top: "calc(100% + 8px)", right: 0, width: section ? (phone ? "min(400px, calc(100vw - 24px))" : 400) : 220, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, boxShadow: "0 8px 32px rgba(0,0,0,0.14)", zIndex: 200, overflow: "hidden" }}>
 
           {!section && (
             <div>
               <div style={{ padding: "10px 14px", borderBottom: `1px solid ${C.border}`, background: C.surfaceAlt }}>
                 <div style={{ fontSize: 12, fontWeight: 800, color: C.text }}>{user.username}</div>
                 <span style={{ background: rb[user.role] ?? C.infoLight, color: rc[user.role] ?? C.info, fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: 3 }}>{user.role}</span>
+                {phone && <div style={{ fontSize: 11, fontFamily: "monospace", color: C.textMuted, marginTop: 6 }}>{TAGLINE}</div>}
               </div>
               {user.role === "superadmin" ? (
                 <>
@@ -4197,6 +4248,7 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
   const [showPolicies,   setShowPolicies]  = useState(false);
   const [showIngest,     setShowIngest]    = useState(false);
   const phone = usePhone();
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Top-level view
   const [view,           setView]        = useState<"events" | "reports">("events");
@@ -4360,6 +4412,11 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
   async function handleIngest(input: { policyId: string; body: Record<string, unknown> }) {
     const result = await api.ingest.send(input); await loadEvents(); return result;
   }
+  // Count shown on the phone "Filters" button.
+  const commonFilters = [policyFilter.length > 0, dateRange !== "all", !!keyFilter].filter(Boolean).length;
+  const eventsActive  = commonFilters + (statusFilter.length > 0 ? 1 : 0) + (bodySearch ? 1 : 0);
+  const reportsActive = commonFilters + (reportSection === "explorer" && bodySearch ? 1 : 0);
+
   function clearFilters() { setStatusFilter([]); setPolicyFilter([]); setKeyFilter(""); setFromFilter(""); setToFilter(""); setDateRange("all"); setBodySearch(""); setPage(1); }
 
   function handleReportExport(format: "PDF" | "JSON") {
@@ -4502,6 +4559,18 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
   const activeGroupCols = GROUP_COLS.filter(c => c.key.startsWith("_") || groupVisible.has(c.key));
   const activeSegCols   = SEG_COLS.filter(c => c.key.startsWith("_") || segVisible.has(c.key));
 
+  // In the header on desktop, a full-width row under it on phones.
+  const viewSwitch = (
+    <div style={{ display: "flex", background: C.surfaceAlt, border: `1px solid ${C.border}`, borderRadius: 7, padding: 2, marginBottom: phone ? 12 : undefined }}>
+      {(["events", "reports"] as const).map(v => (
+        <button key={v} onClick={() => { setView(v); setAdminView(null); }}
+          style={{ ...(phone ? { flex: 1, minHeight: 44 } : null), padding: "5px 14px", border: "none", borderRadius: 5, cursor: "pointer", fontFamily: "inherit", fontSize: 12, fontWeight: !adminView && view === v ? 700 : 400, color: !adminView && view === v ? C.accent : C.textMid, background: !adminView && view === v ? C.surface : "none", boxShadow: !adminView && view === v ? "0 1px 3px rgba(0,0,0,0.08)" : "none", transition: "all 0.15s", textTransform: "capitalize" as const }}>
+          {v === "events" ? "Event Groups" : "Reports"}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div style={{ minHeight: "100vh", background: C.bg, fontFamily: "Georgia, serif", color: C.text }}>
       <style>{`
@@ -4542,32 +4611,25 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
 
       {/* Header -full-width bg, content constrained to match main area */}
       <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, width: "100%" }}>
-        <div style={{ maxWidth: 1400, margin: "0 auto", padding: "0 32px", display: "flex", justifyContent: "space-between", alignItems: "center", height: 56 }}>
+        <div style={{ maxWidth: 1400, margin: "0 auto", padding: phone ? "0 12px" : "0 32px", display: "flex", justifyContent: "space-between", alignItems: "center", ...(phone ? { minHeight: 56, gap: 8 } : { height: 56 }) }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
             <JawIcon size={30} />
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{ display: "flex", alignItems: "center", lineHeight: 1 }}>
-                <span style={{ fontSize: 19, fontWeight: 900, letterSpacing: "-0.03em", color: C.text, fontFamily: "Georgia, serif" }}>Aggre</span>
+                <span style={{ fontSize: phone ? 17 : 19, fontWeight: 900, letterSpacing: "-0.03em", color: C.text, fontFamily: "Georgia, serif" }}>Aggre</span>
                 <span style={{ fontSize: 38, fontWeight: 900, color: C.accent, fontFamily: "Georgia, serif", transform: "scaleX(0.9)", display: "inline-block", margin: "0 2px", lineHeight: 0.75 }}>/</span>
-                <span style={{ fontSize: 19, fontWeight: 900, letterSpacing: "-0.03em", color: C.text, fontFamily: "Georgia, serif" }}>Gator</span>
+                <span style={{ fontSize: phone ? 17 : 19, fontWeight: 900, letterSpacing: "-0.03em", color: C.text, fontFamily: "Georgia, serif" }}>Gator</span>
               </div>
-              <span style={{ fontSize: 11, fontFamily: "monospace", color: C.textMuted, borderLeft: `1.5px solid ${C.border}`, paddingLeft: 10, whiteSpace: "nowrap" as const }}>event streams, swallowed whole</span>
+              {!phone && <span style={{ fontSize: 11, fontFamily: "monospace", color: C.textMuted, borderLeft: `1.5px solid ${C.border}`, paddingLeft: 10, whiteSpace: "nowrap" as const }}>{TAGLINE}</span>}
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, flexShrink: 0, alignItems: "center" }}>
-            <button onClick={() => setAutoRefresh(r => !r)} style={{ padding: "7px 14px", fontSize: 12, fontWeight: 600, borderRadius: 6, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${autoRefresh ? C.accent : C.border}`, background: autoRefresh ? C.accentLight : C.surface, color: autoRefresh ? C.accent : C.textMid, display: "flex", alignItems: "center", gap: 6 }}>
+            <button onClick={() => setAutoRefresh(r => !r)} style={{ minHeight: phone ? 44 : undefined, padding: "7px 14px", fontSize: 12, fontWeight: 600, borderRadius: 6, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${autoRefresh ? C.accent : C.border}`, background: autoRefresh ? C.accentLight : C.surface, color: autoRefresh ? C.accent : C.textMid, display: "flex", alignItems: "center", gap: 6 }}>
               <span style={{ width: 8, height: 8, borderRadius: "50%", background: autoRefresh ? C.accent : C.borderStrong, display: "inline-block", animation: autoRefresh ? "pulse 2s infinite" : "none" }} />
-              {autoRefresh ? "Live · 10s" : "Auto-refresh"}
+              {autoRefresh ? (phone ? "Live" : "Live · 10s") : "Auto-refresh"}
             </button>
-            <div style={{ display: "flex", background: C.surfaceAlt, border: `1px solid ${C.border}`, borderRadius: 7, padding: 2 }}>
-              {(["events", "reports"] as const).map(v => (
-                <button key={v} onClick={() => { setView(v); setAdminView(null); }}
-                  style={{ padding: "5px 14px", border: "none", borderRadius: 5, cursor: "pointer", fontFamily: "inherit", fontSize: 12, fontWeight: !adminView && view === v ? 700 : 400, color: !adminView && view === v ? C.accent : C.textMid, background: !adminView && view === v ? C.surface : "none", boxShadow: !adminView && view === v ? "0 1px 3px rgba(0,0,0,0.08)" : "none", transition: "all 0.15s", textTransform: "capitalize" as const }}>
-                  {v === "events" ? "Event Groups" : "Reports"}
-                </button>
-              ))}
-            </div>
-            <span style={{ fontSize: 11, color: C.textMuted, fontFamily: "monospace" }}>{sessionUser?.username}</span>
+            {!phone && viewSwitch}
+            {!phone && <span style={{ fontSize: 11, color: C.textMuted, fontFamily: "monospace" }}>{sessionUser?.username}</span>}
             <BurgerMenu
               user={sessionUser!}
               policies={policies}
@@ -4577,12 +4639,14 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
               onOpenPolicies={() => setShowPolicies(true)}
               onIngest={() => setShowIngest(true)}
               onAdminNav={v => { setAdminView(v); }}
+              phone={phone}
             />
           </div>
         </div>
       </div>
 
-      <div style={{ padding: "28px 32px", maxWidth: 1400, margin: "0 auto" }}>
+      <div style={{ padding: phone ? "14px 12px 28px" : "28px 32px", maxWidth: 1400, margin: "0 auto" }}>
+        {phone && viewSwitch}
 
         {/* ── Admin views ── */}
         {adminView && (
@@ -4608,20 +4672,20 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
 
           {/* Filter bar -status greyed out for Reports */}
           <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 14px", marginBottom: 14 }}>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <FilterRow phone={phone} open={filtersOpen} setOpen={setFiltersOpen} active={reportsActive} onClear={clearFilters}>
               {/* Status -disabled in Reports, doesn't affect aggregate metrics */}
-              <div title="Status filter does not affect report metrics -reports always show aggregate data across all groups"
-                style={{ padding: "6px 28px 6px 10px", border: `1px solid ${C.border}`, borderRadius: 6, fontSize: 12, color: C.textMuted, background: "#ECEAE6", cursor: "not-allowed", opacity: 0.5, userSelect: "none" as const, display: "flex", alignItems: "center", gap: 6, flexShrink: 0, whiteSpace: "nowrap" as const }}>
+              <FilterField phone={phone} label="Status"><div title="Status filter does not affect report metrics -reports always show aggregate data across all groups"
+                style={{ padding: "6px 28px 6px 10px", border: `1px solid ${C.border}`, borderRadius: 6, fontSize: 12, color: C.textMuted, background: "#ECEAE6", cursor: "not-allowed", opacity: 0.5, userSelect: "none" as const, display: "flex", alignItems: "center", gap: 6, flexShrink: 0, whiteSpace: "nowrap" as const, ...(phone ? { minHeight: 44 } : null) }}>
                 All statuses
                 <span style={{ fontSize: 9, background: C.border, borderRadius: 3, padding: "0px 5px", color: C.textMuted, fontWeight: 700 }}>n/a</span>
-              </div>
-              <PolicyMultiSelect policies={policies} selected={policyFilter} onChange={v => { setPolicyFilter(v); setPage(1); }} />
-              <CompactSelect value={dateRange} onChange={applyDateRange}
-                options={[{ value: "all", label: "All time" }, { value: "24h", label: "Last 24h" }, { value: "7d", label: "Last 7d" }, { value: "30d", label: "Last 30d" }, { value: "6m", label: "Last 6m" }, { value: "custom", label: "Custom…" }]} />
-              <div style={{ width: 1, height: 24, background: C.border, flexShrink: 0 }} />
-              <ExpandingInput label="Key" value={keyFilter} onChange={setKeyFilter} placeholder="TRD-9001 / sess-U001…" />
+              </div></FilterField>
+              <FilterField phone={phone} label="Policy"><PolicyMultiSelect block={phone} policies={policies} selected={policyFilter} onChange={v => { setPolicyFilter(v); setPage(1); }} /></FilterField>
+              <FilterField phone={phone} label="Date"><CompactSelect block={phone} value={dateRange} onChange={applyDateRange}
+                options={[{ value: "all", label: "All time" }, { value: "24h", label: "Last 24h" }, { value: "7d", label: "Last 7d" }, { value: "30d", label: "Last 30d" }, { value: "6m", label: "Last 6m" }, { value: "custom", label: "Custom…" }]} /></FilterField>
+              {!phone && <div style={{ width: 1, height: 24, background: C.border, flexShrink: 0 }} />}
+              <FilterField phone={phone} label="Key"><ExpandingInput block={phone} label="Key" value={keyFilter} onChange={setKeyFilter} placeholder="TRD-9001 / sess-U001…" /></FilterField>
               {reportSection === "explorer" && (
-                <ExpandingInput label="Body" value={bodySearch} onChange={v => { setBodySearch(v); setPage(1); }}
+                <FilterField phone={phone} label="Body"><ExpandingInput block={phone} label="Body" value={bodySearch} onChange={v => { setBodySearch(v); setPage(1); }}
                   placeholder='trader=t-smith or "t-smith"' mono
                   helpContent={
                     <div>
@@ -4642,15 +4706,15 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
                       </div>
                     </div>
                   }
-                />
+                /></FilterField>
               )}
-              <div style={{ width: 1, height: 24, background: C.border, flexShrink: 0 }} />
-              {(policyFilter.length > 0 || keyFilter || dateRange !== "24h" || bodySearch)
+              {!phone && <div style={{ width: 1, height: 24, background: C.border, flexShrink: 0 }} />}
+              {!phone && ((policyFilter.length > 0 || keyFilter || dateRange !== "24h" || bodySearch)
                 ? <button onClick={clearFilters} style={{ padding: "5px 12px", border: `1px solid ${C.border}`, borderRadius: 6, background: "none", cursor: "pointer", fontSize: 11, color: C.textMid, fontFamily: "inherit", flexShrink: 0, whiteSpace: "nowrap" as const }}>Clear all</button>
-                : <span style={{ fontSize: 11, color: C.textMuted, flexShrink: 0 }}>No filters</span>
+                : <span style={{ fontSize: 11, color: C.textMuted, flexShrink: 0 }}>No filters</span>)
               }
-            </div>
-            <div style={{ marginTop: 8, fontSize: 11, color: C.textMuted, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            </FilterRow>
+            <div style={{ marginTop: 8, fontSize: 11, color: C.textMuted, display: "flex", justifyContent: "space-between", alignItems: "center", ...(phone ? { flexWrap: "wrap", gap: 4, overflowWrap: "anywhere" } : null) }}>
               <span>{loading ? "Loading…" : `${eventsTotal} total event groups · `}<span style={{ color: C.accent }}>Status filter not applicable in Reports</span></span>
               {autoRefresh && <span style={{ fontSize: 10, color: C.accent, fontFamily: "monospace", display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 6, height: 6, borderRadius: "50%", background: C.accent, display: "inline-block" }} />refreshing every 10s</span>}
             </div>
@@ -4723,20 +4787,20 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
 
         {/* Filters -single row */}
         <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 14px", marginBottom: 14 }}>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <StatusMultiSelect selected={statusFilter} onChange={v => { setStatusFilter(v); setPage(1); }} />
-            <PolicyMultiSelect policies={policies} selected={policyFilter} onChange={v => { setPolicyFilter(v); setPage(1); }} />
-            <CompactSelect value={dateRange} onChange={applyDateRange}
-              options={[{ value: "all", label: "All time" }, { value: "24h", label: "Last 24h" }, { value: "7d", label: "Last 7d" }, { value: "30d", label: "Last 30d" }, { value: "6m", label: "Last 6m" }, { value: "custom", label: "Custom…" }]} />
-            {dateRange === "custom" && <>
-              <CompactSelect value={fromFilter.slice(0, 10) || "from"} onChange={v => { setFromFilter(v ? `${v}T00:00:00.000Z` : ""); setPage(1); }}
+          <FilterRow phone={phone} open={filtersOpen} setOpen={setFiltersOpen} active={eventsActive} onClear={clearFilters}>
+            <FilterField phone={phone} label="Status"><StatusMultiSelect block={phone} selected={statusFilter} onChange={v => { setStatusFilter(v); setPage(1); }} /></FilterField>
+            <FilterField phone={phone} label="Policy"><PolicyMultiSelect block={phone} policies={policies} selected={policyFilter} onChange={v => { setPolicyFilter(v); setPage(1); }} /></FilterField>
+            <FilterField phone={phone} label="Date"><CompactSelect block={phone} value={dateRange} onChange={applyDateRange}
+              options={[{ value: "all", label: "All time" }, { value: "24h", label: "Last 24h" }, { value: "7d", label: "Last 7d" }, { value: "30d", label: "Last 30d" }, { value: "6m", label: "Last 6m" }, { value: "custom", label: "Custom…" }]} /></FilterField>
+            {dateRange === "custom" && <FilterField phone={phone} label="Custom range"><div style={{ display: phone ? "grid" : "contents", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <CompactSelect block={phone} value={fromFilter.slice(0, 10) || "from"} onChange={v => { setFromFilter(v ? `${v}T00:00:00.000Z` : ""); setPage(1); }}
                 options={[{ value: "from", label: "From…" }]} />
-              <CompactSelect value={toFilter.slice(0, 10) || "to"} onChange={v => { setToFilter(v ? `${v}T23:59:59.999Z` : ""); setPage(1); }}
+              <CompactSelect block={phone} value={toFilter.slice(0, 10) || "to"} onChange={v => { setToFilter(v ? `${v}T23:59:59.999Z` : ""); setPage(1); }}
                 options={[{ value: "to", label: "To…" }]} />
-            </>}
-            <div style={{ width: 1, height: 24, background: C.border, flexShrink: 0 }} />
-            <ExpandingInput label="Key" value={keyFilter} onChange={setKeyFilter} placeholder="TRD-9001 / sess-U001…" />
-            <ExpandingInput label="Body" value={bodySearch} onChange={v => { setBodySearch(v); setPage(1); }}
+            </div></FilterField>}
+            {!phone && <div style={{ width: 1, height: 24, background: C.border, flexShrink: 0 }} />}
+            <FilterField phone={phone} label="Key"><ExpandingInput block={phone} label="Key" value={keyFilter} onChange={setKeyFilter} placeholder="TRD-9001 / sess-U001…" /></FilterField>
+            <FilterField phone={phone} label="Body"><ExpandingInput block={phone} label="Body" value={bodySearch} onChange={v => { setBodySearch(v); setPage(1); }}
               placeholder='trader=t-smith  or  "t-smith"' mono
               helpContent={
                 <div>
@@ -4763,14 +4827,14 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
                   </div>
                 </div>
               }
-            />
-            <div style={{ width: 1, height: 24, background: C.border, flexShrink: 0 }} />
-            {(statusFilter.length > 0 || policyFilter.length > 0 || keyFilter || dateRange !== "24h" || bodySearch)
+            /></FilterField>
+            {!phone && <div style={{ width: 1, height: 24, background: C.border, flexShrink: 0 }} />}
+            {!phone && ((statusFilter.length > 0 || policyFilter.length > 0 || keyFilter || dateRange !== "24h" || bodySearch)
               ? <button onClick={clearFilters} style={{ padding: "5px 12px", border: `1px solid ${C.border}`, borderRadius: 6, background: "none", cursor: "pointer", fontSize: 11, color: C.textMid, fontFamily: "inherit", flexShrink: 0, whiteSpace: "nowrap" as const }}>Clear all</button>
-              : <span style={{ fontSize: 11, color: C.textMuted, flexShrink: 0 }}>No filters</span>
+              : <span style={{ fontSize: 11, color: C.textMuted, flexShrink: 0 }}>No filters</span>)
             }
-          </div>
-          <div style={{ marginTop: 8, fontSize: 11, color: C.textMuted, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          </FilterRow>
+          <div style={{ marginTop: 8, fontSize: 11, color: C.textMuted, display: "flex", justifyContent: "space-between", alignItems: "center", ...(phone ? { flexWrap: "wrap", gap: 4, overflowWrap: "anywhere" } : null) }}>
             <span>{loading ? "Loading…" : `${eventsTotal} total event groups`}{" · "}<span style={{ fontFamily: "monospace", color: C.accent }}>GET /api/v1/events?status={statusFilter.length === 1 ? statusFilter[0] : "all"}{keyFilter && `&aggregationKey=${keyFilter}`}{policyFilter.length === 1 && `&policyId=${policyFilter[0]}`}{fromFilter && `&from=${fromFilter}`}{toFilter && `&to=${toFilter}`}{bodySearch && `&bodySearch=${encodeURIComponent(bodySearch)}`}&page={page}</span></span>
             {autoRefresh && <span style={{ fontSize: 10, color: C.accent, fontFamily: "monospace", display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 6, height: 6, borderRadius: "50%", background: C.accent, display: "inline-block" }} />refreshing every 10s</span>}
           </div>
