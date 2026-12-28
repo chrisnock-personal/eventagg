@@ -6,7 +6,7 @@ import { statsCache, performanceCache, cacheKey } from "../cache";
 import { TIMEOUTS } from "../middleware/timeout";
 import { withStatementTimeout } from "../db/pool";
 import { orgContextMiddleware } from "../middleware/orgContext";
-import { requireAuth } from "../middleware/session";
+import { requireAuth, requireRole } from "../middleware/session";
 
 const router = Router();
 
@@ -131,7 +131,7 @@ router.get("/:id/raw-events", async (req: Request, res: Response, next: NextFunc
 });
 
 // DELETE /api/v1/events/:id  (soft delete - audit log only, not yet implemented as a DB field for brevity)
-router.delete("/:id", async (req: Request, res: Response, next: NextFunction) => {
+router.delete("/:id", requireRole("editor", "admin"), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const orgId = req.user!.orgId as string;
     const group = await getEventById(orgId, req.params.id);
