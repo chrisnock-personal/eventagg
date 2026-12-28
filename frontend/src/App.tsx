@@ -51,6 +51,19 @@ const SEG_COLS: ColDef[] = [
   { key: "_arrow",     label: "",                 defaultWidth: 36,  minWidth: 36  },
 ];
 
+// Below this width drawers and modals are full-width sheets (#31).
+const PHONE_QUERY = "(max-width: 600px)";
+function usePhone() {
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE_QUERY).matches);
+  useEffect(() => {
+    const m = window.matchMedia(PHONE_QUERY);
+    const on = () => setPhone(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return phone;
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const fmt = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "medium" }) : "—";
@@ -269,20 +282,20 @@ function PolicyEditor({ policy, onSave, onDelete, onClose }: {
   }
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(26,25,22,0.55)", zIndex: 300, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={onClose}>
-      <div onClick={e => e.stopPropagation()} style={{ width: 620, maxHeight: "92vh", overflowY: "auto", background: C.surface, borderRadius: 12, border: `1px solid ${C.border}` }}>
+      <div onClick={e => e.stopPropagation()} className="modal-box" role="dialog" style={{ maxWidth: "100%", width: 620, maxHeight: "92vh", overflowY: "auto", background: C.surface, borderRadius: 12, border: `1px solid ${C.border}` }}>
         <div style={{ padding: "18px 24px 14px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "flex-start", position: "sticky", top: 0, background: C.surface, zIndex: 1 }}>
           <div><div style={{ fontSize: 15, fontWeight: 800 }}>{isNew ? "New Aggregation Policy" : `Edit -${policy.name}`}</div><div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>Defines correlation key, cradle condition, and grave condition</div></div>
-          <button onClick={onClose} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: C.textMuted }}>×</button>
+          <button onClick={onClose} aria-label="Close" className="icon-btn" style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: C.textMuted }}>×</button>
         </div>
         <div style={{ padding: "20px 24px", display: "flex", flexDirection: "column", gap: 22 }}>
           <div>
             <SectionLabel text="Identity" />
-            <div style={{ display: "flex", gap: 12 }}><FInput label="Policy Name *" value={form.name} onChange={v => set("name", v)} placeholder="e.g. User Session" /><FInput label="Event Domain" value={form.domain} onChange={v => set("domain", v)} placeholder="e.g. user.* or *" /></div>
+            <div className="stack-phone" style={{ display: "flex", gap: 12 }}><FInput label="Policy Name *" value={form.name} onChange={v => set("name", v)} placeholder="e.g. User Session" /><FInput label="Event Domain" value={form.domain} onChange={v => set("domain", v)} placeholder="e.g. user.* or *" /></div>
             <div style={{ marginTop: 10 }}><FInput label="Description" value={form.description} onChange={v => set("description", v)} placeholder="Human-readable purpose" /></div>
           </div>
           <div style={{ borderTop: `1px solid ${C.border}`, paddingTop: 18 }}>
             <SectionLabel text="Conditions -all three evaluated against every ingested raw event body" />
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 14 }}>
+            <div className="cond-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 14 }}>
               <div style={{ padding: "14px 16px", borderRadius: 8, border: `2px solid ${C.info}50`, background: C.infoLight }}>
                 <div style={{ fontSize: 11, fontWeight: 800, color: C.info, letterSpacing: "0.05em", marginBottom: 12 }}>⬡ AGGREGATION KEY</div>
                 <FInput label="Field path *" value={form.keyField} onChange={v => set("keyField", v)} placeholder="sessionId" mono />
@@ -321,7 +334,7 @@ function PolicyEditor({ policy, onSave, onDelete, onClose }: {
 // ─── Policies Panel ───────────────────────────────────────────────────────────
 function Toggle({ active, onChange }: { active: boolean; onChange: () => void }) {
   return (
-    <button onClick={onChange}
+    <button onClick={onChange} className="toggle"
       style={{ position: "relative", width: 36, height: 20, borderRadius: 10, border: "none", background: active ? C.accent : C.borderStrong, cursor: "pointer", padding: 0, transition: "background 0.2s", flexShrink: 0 }}>
       <div style={{ position: "absolute", top: 2, left: active ? 18 : 2, width: 16, height: 16, borderRadius: "50%", background: "#fff", transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.2)" }} />
     </button>
@@ -438,18 +451,19 @@ function PoliciesPanel({ policies, onSave, onDelete, onToggle, onClose, currentU
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(26,25,22,0.45)", zIndex: 100, display: "flex", alignItems: "flex-start", justifyContent: "flex-end" }} onClick={onClose}>
-      <div onClick={e => e.stopPropagation()} style={{ width: 560, height: "100vh", background: C.surface, borderLeft: `1px solid ${C.border}`, overflowY: "auto", display: "flex", flexDirection: "column", animation: "slideIn 0.2s ease" }}>
+      <div onClick={e => e.stopPropagation()} className="sheet-panel" role="dialog" aria-label="Aggregation Policies" style={{ width: 560, height: "100vh", background: C.surface, borderLeft: `1px solid ${C.border}`, overflowY: "auto", display: "flex", flexDirection: "column", animation: "slideIn 0.2s ease" }}>
 
         {/* Header */}
         <div style={{ padding: "18px 24px 14px", borderBottom: `1px solid ${C.border}`, position: "sticky", top: 0, background: C.surface, zIndex: 1 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <div>
+            <button onClick={onClose} aria-label="Back" className="sheet-back" style={{ border: `1px solid ${C.border}`, borderRadius: 8, background: C.surface, fontSize: 26, lineHeight: 1, cursor: "pointer", color: C.text, flexShrink: 0, marginRight: 10 }}>‹</button>
+            <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 16, fontWeight: 800 }}>Aggregation Policies</div>
               <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>{activeCount} active · {inactiveCount} inactive</div>
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               {canEdit && <Btn label="+ New Policy" onClick={() => setEditing(blankPolicy())} variant="primary" small />}
-              <button onClick={onClose} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: C.textMuted }}>×</button>
+              <button onClick={onClose} aria-label="Close" className="icon-btn" style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: C.textMuted }}>×</button>
             </div>
           </div>
 
@@ -555,7 +569,7 @@ function PoliciesPanel({ policies, onSave, onDelete, onToggle, onClose, currentU
       {/* Confirm dialog */}
       {confirm && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(26,25,22,0.55)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={() => setConfirm(null)}>
-          <div onClick={e => e.stopPropagation()} style={{ background: C.surface, borderRadius: 10, border: `1px solid ${C.border}`, padding: "24px 28px", width: 400, boxShadow: "0 8px 40px rgba(0,0,0,0.18)" }}>
+          <div onClick={e => e.stopPropagation()} className="confirm-box" style={{ background: C.surface, borderRadius: 10, border: `1px solid ${C.border}`, padding: "24px 28px", width: 400, boxShadow: "0 8px 40px rgba(0,0,0,0.18)" }}>
             <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 8 }}>{confirm.activating ? "Activate policy?" : "Deactivate policy?"}</div>
             <div style={{ fontSize: 12, color: C.textMid, lineHeight: 1.6, marginBottom: 20 }}>
               {confirm.activating
@@ -654,11 +668,12 @@ function EventDetail({ event, policy, onClose, initialRawEventId }: { event: Eve
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(26,25,22,0.45)", zIndex: 100, display: "flex", alignItems: "flex-start", justifyContent: "flex-end" }} onClick={onClose}>
-      <div onClick={e => e.stopPropagation()} style={{ width: 520, height: "100vh", background: C.surface, borderLeft: `1px solid ${C.border}`, overflowY: "auto", display: "flex", flexDirection: "column", animation: "slideIn 0.2s ease" }}>
+      <div onClick={e => e.stopPropagation()} className="sheet-panel" role="dialog" aria-label="Event group" style={{ width: 520, height: "100vh", background: C.surface, borderLeft: `1px solid ${C.border}`, overflowY: "auto", display: "flex", flexDirection: "column", animation: "slideIn 0.2s ease" }}>
         <div style={{ padding: "18px 24px 14px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "flex-start", position: "sticky", top: 0, background: C.surface, zIndex: 1 }}>
-          <div>
+          <button onClick={onClose} aria-label="Back" className="sheet-back" style={{ border: `1px solid ${C.border}`, borderRadius: 8, background: C.surface, fontSize: 26, lineHeight: 1, cursor: "pointer", color: C.text, flexShrink: 0, marginRight: 10 }}>‹</button>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 11, color: C.textMuted, fontFamily: "monospace", marginBottom: 4 }}>EVENT GROUP</div>
-            <div style={{ fontSize: 16, fontWeight: 800, fontFamily: "monospace" }}>{event.id}</div>
+            <div style={{ fontSize: 16, fontWeight: 800, fontFamily: "monospace", overflowWrap: "anywhere" }}>{event.id}</div>
             <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" as const }}><StatusBadge status={event.status} /><Badge label={`⚙ ${event.policyName}`} bg={C.purpleLight} color={C.purple} /></div>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0, marginLeft: 8 }}>
@@ -683,7 +698,7 @@ function EventDetail({ event, policy, onClose, initialRawEventId }: { event: Eve
                 </div>
               )}
             </div>
-            <button onClick={onClose} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: C.textMuted }}>×</button>
+            <button onClick={onClose} aria-label="Close" className="icon-btn" style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: C.textMuted }}>×</button>
           </div>
         </div>
         <div style={{ padding: "14px 24px", borderBottom: `1px solid ${C.border}`, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
@@ -925,10 +940,10 @@ function IngestModal({ policies, onIngest, onClose }: {
   const prev = livePreview();
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(26,25,22,0.5)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={onClose}>
-      <div onClick={e => e.stopPropagation()} style={{ width: 600, background: C.surface, borderRadius: 12, border: `1px solid ${C.border}`, overflow: "hidden", maxHeight: "90vh", display: "flex", flexDirection: "column" }}>
+      <div onClick={e => e.stopPropagation()} className="modal-box" role="dialog" style={{ maxWidth: "100%", width: 600, background: C.surface, borderRadius: 12, border: `1px solid ${C.border}`, overflow: "hidden", maxHeight: "90vh", display: "flex", flexDirection: "column" }}>
         <div style={{ padding: "16px 22px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
           <div><div style={{ fontSize: 15, fontWeight: 800 }}>Ingest Raw Event</div><div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>Policy resolves key, cradle, and grave from the body</div></div>
-          <button onClick={onClose} style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: C.textMuted }}>×</button>
+          <button onClick={onClose} aria-label="Close" className="icon-btn" style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: C.textMuted }}>×</button>
         </div>
         <div style={{ padding: "18px 22px", display: "flex", flexDirection: "column", gap: 14, overflowY: "auto" }}>
           <FSelect label="Aggregation Policy *" value={policyId} onChange={v => { setPolicyId(v); setResult(null); }} options={policies.map(p => ({ value: p.id, label: `${p.name} -${p.domain}${p.isActive ? "" : " (inactive)"}` }))} />
@@ -1537,7 +1552,7 @@ function SnmpPanel({ onBack }: { onBack: () => void; policies: Policy[] }) {
   return (
     <div>
       <div style={{ padding: "10px 14px", borderBottom: `1px solid ${C.border}`, background: C.surfaceAlt, display: "flex", alignItems: "center", gap: 8 }}>
-        <button onClick={onBack} style={{ background: "none", border: "none", cursor: "pointer", color: C.textMuted, fontSize: 20, padding: 0, lineHeight: 1 }}>‹</button>
+        <button onClick={onBack} aria-label="Back" className="icon-btn" style={{ background: "none", border: "none", cursor: "pointer", color: C.textMuted, fontSize: 20, padding: 0, lineHeight: 1 }}>‹</button>
         <span style={{ fontSize: 13, fontWeight: 800, flex: 1 }}>📡 SNMP Trap Receiver</span>
         <button onClick={() => loadTab(tab)} style={{ fontSize: 11, color: C.accent, background: "none", border: `1px solid ${C.accentSoft}`, borderRadius: 4, padding: "2px 8px", cursor: "pointer", fontFamily: "inherit" }}>↻</button>
       </div>
@@ -1743,7 +1758,7 @@ function WebhooksPanel({ onBack }: { onBack: () => void }) {
     <div>
       {/* Header */}
       <div style={{ padding: "10px 14px", borderBottom: `1px solid ${C.border}`, background: C.surfaceAlt, display: "flex", alignItems: "center", gap: 8 }}>
-        <button onClick={onBack} style={{ background: "none", border: "none", cursor: "pointer", color: C.textMuted, fontSize: 20, padding: 0, lineHeight: 1 }}>‹</button>
+        <button onClick={onBack} aria-label="Back" className="icon-btn" style={{ background: "none", border: "none", cursor: "pointer", color: C.textMuted, fontSize: 20, padding: 0, lineHeight: 1 }}>‹</button>
         <span style={{ fontSize: 13, fontWeight: 800, flex: 1 }}>Webhooks</span>
         {tab === "webhooks" && (
           <button onClick={openAdd} style={{ padding: "4px 10px", background: showAdd ? C.borderStrong : C.accent, color: "#fff", border: "none", borderRadius: 5, fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
@@ -2431,7 +2446,7 @@ function TlsSettings() {
 
   const cur = status?.current;
   const row = (label: string, value: React.ReactNode) => (
-    <div style={{ display: "flex", gap: 10, fontSize: 12, padding: "3px 0" }}>
+    <div className="label-row" style={{ display: "flex", gap: 10, fontSize: 12, padding: "3px 0" }}>
       <div style={{ width: 120, flexShrink: 0, color: C.textMuted, fontWeight: 700, fontSize: 11 }}>{label}</div>
       <div style={{ color: C.text, minWidth: 0, overflowWrap: "anywhere" as const }}>{value}</div>
     </div>
@@ -3131,7 +3146,7 @@ function BurgerMenu({ user, policies, appUsers, onSignOut, onUsersChanged, onOpe
           {section === "policies" && (
             <div>
               <div style={{ padding: "10px 14px", borderBottom: `1px solid ${C.border}`, background: C.surfaceAlt, display: "flex", alignItems: "center", gap: 8 }}>
-                <button onClick={() => setSection(null)}
+                <button onClick={() => setSection(null)} aria-label="Back" className="icon-btn"
                   style={{ background: "none", border: "none", cursor: "pointer", color: C.textMuted, fontSize: 20, padding: 0, lineHeight: 1 }}>‹</button>
                 <span style={{ fontSize: 13, fontWeight: 800, flex: 1 }}>Policies</span>
                 <span style={{ fontSize: 10, color: C.textMuted }}>{policies.length} total</span>
@@ -3877,7 +3892,7 @@ function ReportsGroupExplorer({ policies, policyFilter, keyFilter, fromFilter, t
           </div>
           <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
             <div style={{ textAlign: "right" as const }}><div style={{ fontSize: 16, fontWeight: 800, fontFamily: "monospace" }}>{fmtMs(totalMs)}</div><div style={{ fontSize: 9, color: C.textMuted }}>{fmt(detail.startTime)} → {detail.endTime ? fmt(detail.endTime) : "ongoing"}</div></div>
-            <button onClick={() => setOpenDetail(null)} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, color: C.textMuted, lineHeight: 1 }}>×</button>
+            <button onClick={() => setOpenDetail(null)} aria-label="Close" className="icon-btn" style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, color: C.textMuted, lineHeight: 1 }}>×</button>
           </div>
         </div>
         {segs.length === 0 ? <div style={{ padding: "16px 0", textAlign: "center", color: C.textMuted, fontSize: 12 }}>No raw events loaded.</div> : (
@@ -4181,6 +4196,7 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
   const [focusRawEventId, setFocusRawEventId] = useState<string | undefined>(undefined);
   const [showPolicies,   setShowPolicies]  = useState(false);
   const [showIngest,     setShowIngest]    = useState(false);
+  const phone = usePhone();
 
   // Top-level view
   const [view,           setView]        = useState<"events" | "reports">("events");
@@ -4501,6 +4517,27 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-thumb { background: ${C.borderStrong}; border-radius: 3px; }
         tbody tr:hover td { background: ${C.surfaceAlt}; }
+        .icon-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+        .toggle::before { content: ""; position: absolute; inset: -12px -4px; }
+        .sheet-back { display: none; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+        .phone-row { display: block; width: 100%; min-height: 56px; padding: 10px 12px; border: 0; border-bottom: 1px solid ${C.border}; background: none; text-align: left; font: inherit; color: ${C.text}; cursor: pointer; }
+        .phone-row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+        .phone-row-top > :first-child { min-width: 0; overflow-wrap: anywhere; }
+        .phone-row-sub { display: block; margin-top: 3px; font-size: 12px; color: ${C.textMid}; overflow-wrap: anywhere; }
+        @media (max-width: 600px) {
+          .sheet-panel { width: 100% !important; height: 100dvh !important; border-left: none !important; }
+          .sheet-panel > div { padding-left: 16px !important; padding-right: 16px !important; }
+          .sheet-back { display: inline-flex; }
+          .modal-box { width: 100% !important; height: 100dvh; max-height: 100dvh !important; border-radius: 0 !important; border: none !important; }
+          .confirm-box { width: calc(100% - 32px) !important; }
+          .cond-grid { grid-template-columns: 1fr !important; }
+          .stack-phone { flex-direction: column; }
+          .sheet-panel button:not(.toggle), .modal-box button:not(.toggle), .confirm-box button { min-height: 44px; min-width: 44px; }
+        }
+        @media (max-width: 400px) {
+          .label-row { flex-direction: column; gap: 2px !important; }
+          .label-row > :first-child { width: auto !important; }
+        }
       `}</style>
 
       {/* Header -full-width bg, content constrained to match main area */}
@@ -4755,7 +4792,7 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               {/* Rows per page */}
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ fontSize: 11, color: C.textMuted, whiteSpace: "nowrap" as const }}>Rows per page</span>
+                {!phone && <span style={{ fontSize: 11, color: C.textMuted, whiteSpace: "nowrap" as const }}>Rows per page</span>}
                 <div style={{ position: "relative" }}>
                   <select value={perPage} onChange={e => handlePerPageChange(Number(e.target.value))}
                     style={{ appearance: "none" as const, border: `1px solid ${C.border}`, borderRadius: 6, padding: "4px 22px 4px 8px", fontSize: 11, fontFamily: "inherit", fontWeight: 600, color: C.textMid, background: C.surfaceAlt, cursor: "pointer", outline: "none" }}>
@@ -4804,7 +4841,7 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
                   </div>
                 )}
               </div>
-              <div style={{ position: "relative" }}>
+              <div style={{ position: "relative", display: phone ? "none" : undefined }}>
               <button onClick={() => setShowColMenu(v => !v)}
                 style={{ padding: "5px 10px", fontSize: 11, fontWeight: 600, border: `1px solid ${C.border}`, borderRadius: 5, background: showColMenu ? C.surfaceAlt : C.surface, cursor: "pointer", fontFamily: "inherit", color: C.textMid, display: "flex", alignItems: "center", gap: 5 }}>
                 <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1" y="1" width="4" height="14" rx="1"/><rect x="7" y="1" width="4" height="14" rx="1"/><rect x="13" y="1" width="2" height="14" rx="1"/></svg>
@@ -4827,7 +4864,20 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
             <div style={{ overflowX: "auto" }}>
               {loading  && <div style={{ padding: 48, textAlign: "center", color: C.textMuted, fontSize: 14 }}>Loading events…</div>}
               {loadError && <div style={{ padding: 48, textAlign: "center", color: C.danger, fontSize: 14 }}>{loadError}</div>}
-              {!loading && !loadError && (
+              {!loading && !loadError && phone && (
+                <ul aria-label="Event groups" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+                  {events.length === 0 && <li style={{ padding: 32, textAlign: "center", color: C.textMuted, fontSize: 14 }}>No events match your filters.</li>}
+                  {events.map(ev => (
+                    <li key={ev.id}>
+                      <button className={(() => { const h = highlighted.find(h => h.id === ev.id); return `phone-row${h ? ` hl-${h.reason}` : ""}`; })()} onClick={() => openDetail(ev.id)}>
+                        <span className="phone-row-top"><span style={{ fontWeight: 700, color: C.accent }}>{ev.aggregationKey}</span><StatusBadge status={ev.status} /></span>
+                        <span className="phone-row-sub">{ev.policyName} · {fmt(ev.startTime)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!loading && !loadError && !phone && (
                 <table style={{ borderCollapse: "collapse", width: "100%", tableLayout: "fixed" }}>
                   <colgroup>{activeGroupCols.map(c => <col key={c.key} style={{ width: groupWidths[c.key] ?? c.defaultWidth }} />)}</colgroup>
                   <thead>
@@ -4863,7 +4913,20 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
           {activeTab === "raw-events" && (
             <div style={{ overflowX: "auto" }}>
               {segsLoading && <div style={{ padding: 48, textAlign: "center", color: C.textMuted, fontSize: 14 }}>Loading raw events…</div>}
-              {!segsLoading && (
+              {!segsLoading && phone && (
+                <ul aria-label="Raw events" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+                  {rawEvents.length === 0 && <li style={{ padding: 32, textAlign: "center", color: C.textMuted, fontSize: 14 }}>No raw events to display.</li>}
+                  {rawEvents.slice((segPage - 1) * PER_PAGE, segPage * PER_PAGE).map(seg => (
+                    <li key={seg.eventId}>
+                      <button className="phone-row" onClick={() => openDetail(seg.groupId, seg.eventId)}>
+                        <span className="phone-row-top"><span style={{ fontWeight: 700, color: C.accent }}>{String(seg.body.eventType ?? seg.body.status ?? seg.eventId)}</span>{seg.isCradle ? <BoolBadge val trueLabel="▶ CRADLE" trueColor={C.accent} /> : seg.isGrave ? <BoolBadge val trueLabel="■ GRAVE" trueColor={C.danger} /> : null}</span>
+                        <span className="phone-row-sub">{seg.aggregationKey} · {fmt(seg.timestamp)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!segsLoading && !phone && (
                 <table style={{ borderCollapse: "collapse", width: "100%", tableLayout: "fixed" }}>
                   <colgroup>{activeSegCols.map(c => <col key={c.key} style={{ width: segWidths[c.key] ?? c.defaultWidth }} />)}</colgroup>
                   <thead>
