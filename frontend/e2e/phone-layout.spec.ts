@@ -6,13 +6,28 @@ const group = { id: "0f9c2a7e-5b1d-4c3a-9e88-1d2f3a4b5c6d", policyId: "p1", poli
 const raw = { eventId: "e1", sequence: 1, isCradle: true, isGrave: false, timestamp: at, body: { eventType: "ORDER_PLACED" }, eventSequenceNumber: 1 };
 const page1 = (data: unknown[]) => ({ data, total: data.length, page: 1, limit: 100, totalPages: 1 });
 
+// Event queries seen by the mock, in order (for the date-range test).
+const eventQueries: string[] = [];
+// Only the date-range test turns on from/to filtering; other tests keep the full list.
+let filterByDate = false;
+// The group's start is at, so a from/to window keeps it only when it covers that instant.
+const inDateRange = (url: URL) => {
+  const from = url.searchParams.get("from");
+  const to = url.searchParams.get("to");
+  return !filterByDate || ((!from || at >= from) && (!to || at <= to));
+};
+
 async function mockApi(page: Page) {
+  eventQueries.length = 0;
+  filterByDate = false;
   await page.route((url) => url.pathname.startsWith("/api/"), (route) => {
-    const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
+    const url = new URL(route.request().url());
+    const path = url.pathname.replace("/api/v1", "");
+    if (path === "/events") eventQueries.push(url.search);
     const json =
       path === "/auth/me" ? { id: "u1", username: "tester", role: "admin", passwordChanged: true, orgId: "o1", orgName: "Test Org" }
       : path === "/policies" ? [policy]
-      : path === "/events" ? page1([group])
+      : path === "/events" ? page1(inDateRange(url) ? [group] : [])
       : path === "/events/stats" ? { totalGroups: 1, completed: 0, timedOut: 1, inProgress: 0, totalRawEvents: 1, avgDurationMs: 60000, byPolicy: [], throughput: [] }
       : path === `/events/${group.id}` ? { ...group, rawEvents: [raw] }
       : path === `/events/${group.id}/raw-events` ? [raw]
@@ -121,6 +136,38 @@ for (const width of [360, 390, 1280]) {
         await page.reload();
         if (view === "reports") break;
       }
+    });
+
+    test("custom date range: From and To take dates and filter the results", async ({ page }) => {
+      const noSideways = () => fits(page.locator("html"));
+      filterByDate = true;
+      if (phone) await page.getByRole("button", { name: /^Filters/ }).click();
+      const scope = phone ? page.getByRole("group", { name: "Filters" }) : page;
+      const dateSelect = scope.locator("select").filter({ has: page.locator('option[value="6m"]') }).first();
+      await dateSelect.selectOption("custom");
+
+      const from = scope.locator('input[type="date"][aria-label="From"]');
+      const to = scope.locator('input[type="date"][aria-label="To"]');
+      await expect(from).toBeVisible();
+      await expect(to).toBeVisible();
+      if (phone) {
+        await bigEnough(from);
+        await bigEnough(to);
+      }
+      await from.fill("2026-01-10");
+      await to.fill("2026-01-20");
+      await expect.poll(() => eventQueries.at(-1) ?? "").toContain("from=2026-01-10T00%3A00%3A00.000Z");
+      await expect.poll(() => eventQueries.at(-1) ?? "").toContain("to=2026-01-20T23%3A59%3A59.999Z");
+      if (phone) await scope.getByRole("button", { name: "Apply" }).click();
+      await expect(page.getByText(group.aggregationKey)).toBeVisible();
+      await noSideways();
+
+      // Moving From past the group's start removes it from the results.
+      if (phone) await page.getByRole("button", { name: /^Filters/ }).click();
+      await from.fill("2026-01-16");
+      await expect.poll(() => eventQueries.at(-1) ?? "").toContain("from=2026-01-16");
+      if (phone) await scope.getByRole("button", { name: "Apply" }).click();
+      await expect(page.getByText(group.aggregationKey)).toHaveCount(0);
     });
 
     test("policy drawer and editor", async ({ page }) => {

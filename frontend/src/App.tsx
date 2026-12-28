@@ -1009,6 +1009,30 @@ function classifyBodySearch(s: string): "pair" | "freetext" | "empty" {
 }
 
 // ─── Compact Select ───────────────────────────────────────────────────────────
+// Native date box for the custom range (eventagg#47). Same look as CompactSelect.
+function CompactDate({ label, value, onChange, min, max, block }: {
+  label: string; value: string; onChange: (v: string) => void; min?: string; max?: string; block?: boolean;
+}) {
+  const isSet = value !== "";
+  return (
+    <input type="date" aria-label={label} value={value} min={min || undefined} max={max || undefined}
+      onChange={e => onChange(e.target.value)}
+      style={{
+        border: `1px solid ${isSet ? C.accent + "80" : C.border}`,
+        borderRadius: 6,
+        padding: "6px 10px",
+        fontSize: 12,
+        fontFamily: "inherit",
+        fontWeight: isSet ? 600 : 400,
+        color: isSet ? C.accent : C.textMid,
+        background: isSet ? C.accentLight : C.surfaceAlt,
+        outline: "none",
+        flexShrink: 0,
+        ...(block ? { width: "100%", minHeight: 44, boxSizing: "border-box" as const } : null),
+      }} />
+  );
+}
+
 function CompactSelect({ value, onChange, options, block }: {
   value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; block?: boolean;
 }) {
@@ -4793,10 +4817,10 @@ function MainApp({ sessionUser, appUsers, onLogout, onUsersChanged, onSessionUpd
             <FilterField phone={phone} label="Date"><CompactSelect block={phone} value={dateRange} onChange={applyDateRange}
               options={[{ value: "all", label: "All time" }, { value: "24h", label: "Last 24h" }, { value: "7d", label: "Last 7d" }, { value: "30d", label: "Last 30d" }, { value: "6m", label: "Last 6m" }, { value: "custom", label: "Custom…" }]} /></FilterField>
             {dateRange === "custom" && <FilterField phone={phone} label="Custom range"><div style={{ display: phone ? "grid" : "contents", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              <CompactSelect block={phone} value={fromFilter.slice(0, 10) || "from"} onChange={v => { setFromFilter(v ? `${v}T00:00:00.000Z` : ""); setPage(1); }}
-                options={[{ value: "from", label: "From…" }]} />
-              <CompactSelect block={phone} value={toFilter.slice(0, 10) || "to"} onChange={v => { setToFilter(v ? `${v}T23:59:59.999Z` : ""); setPage(1); }}
-                options={[{ value: "to", label: "To…" }]} />
+              <CompactDate block={phone} label="From" value={fromFilter.slice(0, 10)} max={toFilter.slice(0, 10)}
+                onChange={v => { setFromFilter(v ? `${v}T00:00:00.000Z` : ""); setPage(1); }} />
+              <CompactDate block={phone} label="To" value={toFilter.slice(0, 10)} min={fromFilter.slice(0, 10)}
+                onChange={v => { setToFilter(v ? `${v}T23:59:59.999Z` : ""); setPage(1); }} />
             </div></FilterField>}
             {!phone && <div style={{ width: 1, height: 24, background: C.border, flexShrink: 0 }} />}
             <FilterField phone={phone} label="Key"><ExpandingInput block={phone} label="Key" value={keyFilter} onChange={setKeyFilter} placeholder="TRD-9001 / sess-U001…" /></FilterField>
