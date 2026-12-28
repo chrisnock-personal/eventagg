@@ -101,6 +101,10 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+      # Browser tests (frontend/e2e). The API is mocked in each spec, so only
+      # the Vite dev server runs. Chromium is installed for this job alone.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
       # --omit=dev: this package's only runtime dependencies are
       # react/react-dom -everything else (vite, esbuild, the eslint
       # toolchain) is a build-time tool whose output never ships (this is
